@@ -1,4 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
 import { z } from "zod";
 
 import { reserveAiRequest } from "./ai/rateLimit";
@@ -35,6 +36,20 @@ export const generateCharacter = createServerFn({ method: "POST" })
       };
     }
 
+    if (
+      process.env["AI_GENERATION_ENABLED"] === "false" ||
+      (process.env["VERCEL_ENV"] === "preview" && process.env["AI_ALLOW_PREVIEW"] !== "true") ||
+      import.meta.env.VITE_ENABLE_AI === "false"
+    ) {
+      return {
+        ok: false,
+        category: "configuration",
+        message: "A criação com IA está desativada neste ambiente.",
+        requestId,
+        retryable: false,
+      };
+    }
+
     const reservation = await reserveAiRequest();
     if (!reservation.ok) {
       console.info(
@@ -53,13 +68,8 @@ export const generateCharacter = createServerFn({ method: "POST" })
     }
 
     try {
-      const result = await generateWithGroq(parsed.data, requestId, selection);
-      const generated =
-        result.ok || result.category === "rule_validation" || result.category === "invalid_output";
-      await reservation.reservation.finalize(generated ? "provider_success" : "provider_failure");
-      return result;
+      return await generateWithGroq(parsed.data, requestId, selection, getRequest().signal);
     } catch {
-      await reservation.reservation.finalize("provider_failure");
       console.error(JSON.stringify({ event: "ai_request_failed", requestId, category: "unknown" }));
       return {
         ok: false,

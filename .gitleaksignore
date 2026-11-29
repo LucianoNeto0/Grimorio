@@ -1,0 +1,2 @@
+# Historical false positive: the assignment at this line is empty.
+3d43f8e5d3a4e206682b726419ec11d617d1b51c:.env.example:generic-api-key:6

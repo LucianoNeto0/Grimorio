@@ -34,6 +34,11 @@ export class CircuitBreaker {
     this.states.delete(key);
   }
 
+  cancelProbe(key: string) {
+    const state = this.states.get(key);
+    if (state) state.halfOpenInFlight = false;
+  }
+
   recordFailure(key: string, now = Date.now()): { opened: boolean; count: number } {
     const state = this.states.get(key) ?? {
       failures: 0,

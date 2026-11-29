@@ -268,21 +268,21 @@ function normalizeCharacterShape(value: unknown): unknown {
 
 export function parseCharacterOutput(
   value: string,
+  strict = false,
 ): { ok: true; character: GeneratedCharacter } | { ok: false; message: string } {
   if (value.length > 32_000) return { ok: false, message: "Output exceeded the size limit" };
-  const json = extractJsonObject(value);
+  const json = strict ? value.trim() : extractJsonObject(value);
   if (!json) return { ok: false, message: "No complete JSON object found" };
   try {
     const parsed: unknown = JSON.parse(json);
-    const result = GeneratedCharacterSchema.safeParse(normalizeCharacterShape(parsed));
+    const result = GeneratedCharacterSchema.safeParse(
+      strict ? parsed : normalizeCharacterShape(parsed),
+    );
     return result.success
       ? { ok: true, character: result.data }
       : {
           ok: false,
-          message: `Output schema invalid: ${result.error.issues
-            .slice(0, 4)
-            .map((issue) => `${issue.path.join(".") || "root"}:${issue.code}`)
-            .join(", ")}`,
+          message: "Output schema invalid",
         };
   } catch {
     return { ok: false, message: "Output contained invalid or truncated JSON" };

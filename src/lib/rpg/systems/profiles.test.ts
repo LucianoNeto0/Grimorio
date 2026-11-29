@@ -18,6 +18,9 @@ vi.mock("@tanstack/react-start", () => ({
   createServerFn: () => ({ validator: () => ({ handler: (handler: unknown) => handler }) }),
 }));
 vi.mock("../ai/rateLimit", () => ({ reserveAiRequest: vi.fn() }));
+vi.mock("@tanstack/react-start/server", () => ({
+  getRequest: () => new Request("https://grimorio.example"),
+}));
 
 const input = {
   idea: "Um cavaleiro que protege viajantes",
@@ -74,7 +77,9 @@ afterEach(() => {
 
 describe("RPG system profiles", () => {
   it("selects the Tormenta20 edition and recalculates a Groq draft at level 1 only", async () => {
-    const starter = createT20Starter(recommendT20Starters("proteger o grupo")[0]!);
+    const { validationStatus: _status, ...starter } = createT20Starter(
+      recommendT20Starters("proteger o grupo")[0]!,
+    );
     const fetch = mockGroq({
       ...starter,
       nome: "Mara",
@@ -253,8 +258,7 @@ describe("RPG system profiles", () => {
   });
 
   it("reserves quota once for a generation and its correction, including rejected output", async () => {
-    const finalize = vi.fn(async () => undefined);
-    vi.mocked(reserveAiRequest).mockResolvedValue({ ok: true, reservation: { finalize } });
+    vi.mocked(reserveAiRequest).mockResolvedValue({ ok: true });
     const fetch = mockGroq(mixed, mixed);
     await expect(generateCharacter({ data: input })).resolves.toMatchObject({
       ok: false,
@@ -262,7 +266,6 @@ describe("RPG system profiles", () => {
     });
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(reserveAiRequest).toHaveBeenCalledTimes(1);
-    expect(finalize).toHaveBeenCalledExactlyOnceWith("provider_success");
   });
 
   it("does not call Groq when quota is exhausted or the edition is invalid", async () => {
@@ -284,8 +287,7 @@ describe("RPG system profiles", () => {
   });
 
   it("reports a Groq 429 separately from Grimório quota and accepts open questions", async () => {
-    const finalize = vi.fn(async () => undefined);
-    vi.mocked(reserveAiRequest).mockResolvedValue({ ok: true, reservation: { finalize } });
+    vi.mocked(reserveAiRequest).mockResolvedValue({ ok: true });
     const fetch = vi.fn(
       async (_url: string, _init: RequestInit) =>
         new Response("", { status: 429, headers: { "Retry-After": "120" } }),
@@ -300,7 +302,61 @@ describe("RPG system profiles", () => {
     const body = JSON.parse(String(fetch.mock.calls[0]?.[1].body));
     expect(body.messages[1].content).toContain(idea);
     expect(body.messages[1].content).toContain("pedidos de recomendação");
-    expect(finalize).toHaveBeenCalledExactlyOnceWith("provider_failure");
+  });
+
+  it("blocks preview generation before reserving quota unless explicitly enabled", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("AI_ALLOW_PREVIEW", "false");
+    const fetch = mockGroq();
+    await expect(generateCharacter({ data: input })).resolves.toMatchObject({
+      ok: false,
+      retryable: false,
+    });
+    expect(reserveAiRequest).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("counts retries and rule corrections in the same two-call budget", async () => {
+    vi.stubEnv("AI_MAX_RETRIES", "2");
+    vi.stubEnv("AI_BACKOFF_BASE_MS", "1");
+    vi.stubEnv("AI_BACKOFF_JITTER_MS", "1");
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 503 }))
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: JSON.stringify(mixed) } }] }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    await expect(generateWithGroq(input, "combined-budget")).resolves.toMatchObject({
+      ok: false,
+      category: "rule_validation",
+    });
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a truncated provider result even if its draft looks complete", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        Response.json({
+          choices: [{ finish_reason: "length", message: { content: JSON.stringify(character) } }],
+        }),
+      ),
+    );
+    await expect(generateWithGroq(input, "truncated")).resolves.toMatchObject({
+      ok: false,
+      category: "invalid_output",
+    });
+  });
+
+  it("does not call Groq when the request has already been cancelled", async () => {
+    const fetch = mockGroq();
+    const abort = new AbortController();
+    abort.abort();
+    await expect(
+      generateWithGroq(input, "cancelled", undefined, abort.signal),
+    ).resolves.toMatchObject({ ok: false });
+    expect(fetch).not.toHaveBeenCalled();
   });
 
   it("keeps the flag opt-in and normalizes older sheets without assigning an edition", async () => {

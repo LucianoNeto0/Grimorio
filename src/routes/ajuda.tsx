@@ -196,8 +196,13 @@ function HelpView() {
         <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
           <ShieldCheck className="mt-0.5 size-4 shrink-0 text-primary" />
           Como os dados ficam no navegador ou aparelho, limpe os dados do app/navegador somente se
-          quiser apagar suas fichas e preferências. Para usar em outro dispositivo, será necessário
-          recriar os dados manualmente.
+          quiser apagar suas fichas e preferências. Em Personagens, exporte um backup antes de
+          limpar os dados ou trocar de dispositivo. O arquivo contém suas fichas e fotos.
+        </p>
+        <p className="mt-3 text-sm text-muted-foreground">
+          Ao gerar com IA na web, sua ideia, sistema e nível são enviados à Groq para montar o
+          rascunho. Evite incluir dados pessoais no pedido. A ficha editada, as fotos e os temas
+          ficam no armazenamento deste navegador ou aparelho.
         </p>
         <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
           <Save className="mt-0.5 size-4 shrink-0 text-primary" />

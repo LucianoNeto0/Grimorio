@@ -31,6 +31,15 @@ const validCharacter = {
 };
 
 describe("AI resilience utilities", () => {
+  it("strict production parsing rejects extra provider fields and preserves literal text", () => {
+    expect(
+      parseCharacterOutput(JSON.stringify({ ...validCharacter, extra: "fixture" }), true),
+    ).toMatchObject({ ok: false });
+    const historia = "O bilhete dizia <aventureira>.";
+    expect(
+      parseCharacterOutput(JSON.stringify({ ...validCharacter, historia }), true),
+    ).toMatchObject({ ok: true, character: { historia } });
+  });
   it("classifies transient and permanent provider statuses", () => {
     expect(categoryForStatus(429)).toEqual({ category: "rate_limit", retryable: true });
     expect(categoryForStatus(503).retryable).toBe(true);

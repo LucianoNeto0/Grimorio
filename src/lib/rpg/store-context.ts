@@ -26,7 +26,7 @@ export type RpgStore = {
   update: (fn: (draft: Sheet) => void) => void;
   replaceSheet: (s: Sheet) => void;
   presets: Preset[];
-  setPresets: (p: Preset[]) => void;
+  setPresets: (p: Preset[] | ((current: Preset[]) => Preset[])) => boolean;
   activeId: string | null;
   setActiveId: (id: string | null) => void;
   activePreset: Preset | undefined;

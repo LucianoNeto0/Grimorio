@@ -1,6 +1,8 @@
 import { getRequestHeader } from "@tanstack/react-start/server";
+import { isIP } from "node:net";
 
 import type { AiErrorCategory } from "./types";
+import { readBoundedJson } from "../../server/body";
 
 const reserveScript = `
 local burst = tonumber(redis.call('GET', KEYS[1]) or '0')
@@ -15,18 +17,8 @@ if redis.call('INCR', KEYS[3]) == 1 then redis.call('EXPIRE', KEYS[3], tonumber(
 return {1, 0}
 `;
 
-const failScript = `
-for i = 1, 2 do
-  local current = tonumber(redis.call('GET', KEYS[i]) or '0')
-  if current > 0 then redis.call('DECR', KEYS[i]) end
-end
-return 1
-`;
-
-export type RateLimitOutcome = "provider_success" | "provider_failure" | "invalid_output";
-export type RateLimitReservation = { finalize: (outcome: RateLimitOutcome) => Promise<void> };
 export type RateLimitResult =
-  | { ok: true; reservation: RateLimitReservation }
+  | { ok: true }
   | {
       ok: false;
       category: Extract<AiErrorCategory, "rate_limit" | "rate_limit_store">;
@@ -43,17 +35,11 @@ const getRedisConfig = () => ({
 });
 
 function requestIdentity() {
-  const ip =
-    getRequestHeader("x-vercel-forwarded-for")?.split(",")[0]?.trim() ||
-    getRequestHeader("x-forwarded-for")?.split(",")[0]?.trim() ||
-    getRequestHeader("x-real-ip")?.trim() ||
-    getRequestHeader("cf-connecting-ip")?.trim();
-
-  // Vite's local development server has no proxy that supplies a client IP.
-  // Keep production fail-closed while allowing the configured local rate limit
-  // to protect development testing without storing a real local address.
-  if (ip) return ip;
-  return process.env["NODE_ENV"] === "production" ? undefined : "local-development";
+  if (process.env["NODE_ENV"] !== "production") return "local-development";
+  if (process.env["VERCEL"] !== "1") return undefined;
+  const ip = getRequestHeader("x-vercel-forwarded-for")?.trim();
+  if (!ip || ip.includes("%") || !isIP(ip)) return undefined;
+  return isIP(ip) === 6 ? new URL(`https://[${ip}]`).hostname : ip;
 }
 
 function validUpstashUrl(value: string) {
@@ -61,7 +47,9 @@ function validUpstashUrl(value: string) {
     const url = new URL(value);
     return (
       (url.protocol === "https:" || url.protocol === "redis:" || url.protocol === "rediss:") &&
-      url.hostname.endsWith(".upstash.io")
+      url.hostname.endsWith(".upstash.io") &&
+      (url.protocol !== "https:" ||
+        (!url.username && !url.password && !url.port && !url.search && !url.hash))
     );
   } catch {
     return false;
@@ -86,8 +74,9 @@ async function redisCommand(url: string, token: string, command: unknown[], time
     headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
     body: JSON.stringify(command),
     signal: AbortSignal.timeout(timeoutMs),
+    redirect: "error",
   });
-  const payload: unknown = await response.json().catch(() => null);
+  const payload = response.ok ? await readBoundedJson(response, 8 * 1024) : null;
   if (!response.ok || !payload || typeof payload !== "object" || !("result" in payload)) {
     throw new Error(`Redis HTTP ${response.status}`);
   }
@@ -98,7 +87,7 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
   const { url, token } = getRedisConfig();
   const production = process.env["NODE_ENV"] === "production";
   if (!url || !token) {
-    if (!production) return { ok: true, reservation: { finalize: async () => undefined } };
+    if (!production) return { ok: true };
     console.error(JSON.stringify({ event: "ai_rate_limit", category: "configuration" }));
     return { ok: false, category: "rate_limit_store", retryable: true };
   }
@@ -120,9 +109,11 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
     const ipHash = Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0"))
       .join("")
       .slice(0, 32);
-    const burstKey = `grimorio:ai:ip:burst:${ipHash}`;
-    const dailyKey = `grimorio:ai:ip:daily:${ipHash}`;
-    const globalKey = "grimorio:ai:global:daily";
+    const environment = process.env["VERCEL_ENV"] ?? (production ? "production" : "development");
+    const namespace = environment === "production" ? "grimorio:ai" : `grimorio:ai:${environment}`;
+    const burstKey = `${namespace}:ip:burst:${ipHash}`;
+    const dailyKey = `${namespace}:ip:daily:${ipHash}`;
+    const globalKey = `${namespace}:global:daily`;
     const result = await redisCommand(restUrl, token, [
       "EVAL",
       reserveScript,
@@ -141,22 +132,8 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
     }
     if (!Array.isArray(result) || result[0] !== 1) throw new Error("Invalid quota response");
 
-    let finalized = false;
-    return {
-      ok: true,
-      reservation: {
-        finalize: async (outcome) => {
-          if (finalized) return;
-          finalized = true;
-          if (outcome === "provider_success") return;
-          try {
-            await redisCommand(restUrl, token, ["EVAL", failScript, "2", dailyKey, globalKey]);
-          } catch {
-            console.error(JSON.stringify({ event: "ai_rate_limit", category: "finalize_failed" }));
-          }
-        },
-      },
-    };
+    // Reservas aceitas são contabilizadas mesmo se houver falha ou timeout no provedor.
+    return { ok: true };
   } catch {
     console.error(JSON.stringify({ event: "ai_rate_limit", category: "rate_limit_store" }));
     return { ok: false, category: "rate_limit_store", retryable: true };

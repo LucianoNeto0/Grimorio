@@ -38,6 +38,14 @@ export const PROFILE_IMAGE_ACCEPT =
   "image/jpeg,image/png,image/webp,image/avif,image/heic,image/heif";
 export const MAX_PROFILE_IMAGE_SOURCE_BYTES = 8 * 1024 * 1024;
 export const MAX_PROFILE_IMAGE_STORED_BYTES = 250 * 1024;
+const MAX_IMAGE_PIXELS = 25_000_000;
+export function isLocalRasterImage(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length <= 2 * 1024 * 1024 &&
+    /^data:image\/(?:jpeg|png|webp|avif|gif);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)
+  );
+}
 const PROFILE_IMAGE_MAX_SIDE = 360;
 const PROFILE_IMAGE_QUALITIES = [0.82, 0.72, 0.62];
 
@@ -74,7 +82,7 @@ export function prepareProfileImage(file: File): Promise<string> {
       const img = new Image();
       img.onerror = () => reject(new Error("Não foi possível abrir essa imagem."));
       img.onload = () => {
-        if (!img.width || !img.height) {
+        if (!img.width || !img.height || img.width * img.height > MAX_IMAGE_PIXELS) {
           reject(new Error("A imagem não possui dimensões válidas."));
           return;
         }
@@ -107,6 +115,11 @@ export function prepareProfileImage(file: File): Promise<string> {
 
 /** Downscales a visual theme image to a JPEG data URL before local storage. */
 export function shrinkImage(file: File, max: number, quality: number): Promise<string> {
+  if (
+    !(acceptedProfileImageTypes.has(file.type) || file.type === "image/gif") ||
+    file.size > MAX_PROFILE_IMAGE_SOURCE_BYTES
+  )
+    return Promise.reject(new Error("Formato ou tamanho de imagem inválido."));
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(reader.error);
@@ -114,12 +127,21 @@ export function shrinkImage(file: File, max: number, quality: number): Promise<s
       const img = new Image();
       img.onerror = () => reject(new Error("Imagem inválida"));
       img.onload = () => {
+        if (!img.width || !img.height || img.width * img.height > MAX_IMAGE_PIXELS) {
+          reject(new Error("Dimensões de imagem inválidas."));
+          return;
+        }
         const scale = Math.min(1, max / Math.max(img.width, img.height));
         const canvas = document.createElement("canvas");
         canvas.width = Math.round(img.width * scale);
         canvas.height = Math.round(img.height * scale);
         canvas.getContext("2d")?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL("image/jpeg", quality));
+        const image = canvas.toDataURL("image/jpeg", quality);
+        if (!isLocalRasterImage(image)) {
+          reject(new Error("A imagem ficou grande demais."));
+          return;
+        }
+        resolve(image);
       };
       img.src = reader.result as string;
     };

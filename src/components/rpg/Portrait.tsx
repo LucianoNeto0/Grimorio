@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { toast } from "sonner";
 
 import { useRpg } from "@/lib/rpg/useRpg";
-import { prepareProfileImage, PROFILE_IMAGE_ACCEPT } from "@/lib/rpg/storage";
+import { isLocalRasterImage, prepareProfileImage, PROFILE_IMAGE_ACCEPT } from "@/lib/rpg/storage";
 
 export function Portrait() {
   const { sheet, update } = useRpg();
@@ -15,9 +15,13 @@ export function Portrait() {
         type="button"
         onClick={() => input.current?.click()}
         className="group relative grid h-40 w-32 place-items-center overflow-hidden rounded-2xl border-2 border-primary/60 bg-primary-soft text-primary shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5 sm:h-48 sm:w-38"
-        aria-label={sheet.photo ? "Trocar foto do personagem" : "Adicionar foto do personagem"}
+        aria-label={
+          isLocalRasterImage(sheet.photo)
+            ? "Trocar foto do personagem"
+            : "Adicionar foto do personagem"
+        }
       >
-        {sheet.photo ? (
+        {isLocalRasterImage(sheet.photo) ? (
           <img src={sheet.photo} alt="Foto do personagem" className="size-full object-cover" />
         ) : (
           <span className="flex flex-col items-center gap-2 px-3 text-center text-xs font-semibold">

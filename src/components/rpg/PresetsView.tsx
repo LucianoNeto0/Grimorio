@@ -5,6 +5,12 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  createCharacterBackup,
+  MAX_CHARACTER_BACKUP_BYTES,
+  restoreCharacterBackup,
+} from "@/lib/rpg/backup";
+import { isLocalRasterImage } from "@/lib/rpg/storage";
 import { baseSheet, clone, describePreset, stripSheet, uid } from "@/lib/rpg/sheet";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { cn } from "@/lib/utils";
@@ -42,10 +48,37 @@ export function PresetsView() {
       data: blank ? stripSheet(sheet) : clone(sheet),
       updatedAt: Date.now(),
     };
-    setPresets([...presets, p]);
+    if (!setPresets([...presets, p])) return;
     if (!blank) setActiveId(p.id);
     setName("");
     toast.success(blank ? "Modelo em branco salvo" : `“${n}” salvo`);
+  };
+
+  const downloadBackup = () => {
+    try {
+      const data = createCharacterBackup(sheet, presets);
+      const url = URL.createObjectURL(new Blob([data], { type: "application/json" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "grimorio-personagens.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1_000);
+    } catch {
+      toast.error("Alguma ficha está fora do formato de backup. Revise os campos e tente de novo.");
+    }
+  };
+
+  const restoreBackup = async (file: File) => {
+    try {
+      if (file.size > MAX_CHARACTER_BACKUP_BYTES) throw new Error("Backup muito grande.");
+      const entries = restoreCharacterBackup(await file.text());
+      if (setPresets((current) => [...current, ...entries]))
+        toast.success("Backup importado como novas fichas");
+    } catch {
+      toast.error(
+        "Não foi possível importar. Selecione um backup de personagens do Grimório de até 8 MB.",
+      );
+    }
   };
 
   return (
@@ -119,7 +152,7 @@ export function PresetsView() {
                   )}
                 >
                   <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
-                    {p.data.photo ? (
+                    {isLocalRasterImage(p.data.photo) ? (
                       <img src={p.data.photo} alt="" className="size-full object-cover" />
                     ) : (
                       <UserRound className="size-5" />
@@ -152,8 +185,7 @@ export function PresetsView() {
                     confirmLabel="Apagar?"
                     aria-label={`Apagar ${p.name}`}
                     onConfirm={() => {
-                      setPresets(presets.filter((x) => x.id !== p.id));
-                      if (on) setActiveId(null);
+                      if (setPresets(presets.filter((x) => x.id !== p.id)) && on) setActiveId(null);
                     }}
                   >
                     <Trash2 />
@@ -163,6 +195,33 @@ export function PresetsView() {
             })}
           </ul>
         )}
+      </section>
+
+      <section className="panel p-4 sm:p-5">
+        <h2 className="section-title mb-2">Backup de personagens</h2>
+        <p className="mb-3 text-sm text-muted-foreground">
+          Exporte a ficha aberta e os personagens salvos. A importação acrescenta cópias à lista.
+          Guarde o arquivo em local privado.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={downloadBackup}>
+            Exportar backup
+          </Button>
+          <label className="flex items-center gap-2 text-sm">
+            Importar backup
+            <Input
+              type="file"
+              accept=".json,application/json"
+              aria-label="Importar backup"
+              className="max-w-64"
+              onChange={(event) => {
+                const file = event.currentTarget.files?.[0];
+                event.currentTarget.value = "";
+                if (file) void restoreBackup(file);
+              }}
+            />
+          </label>
+        </div>
       </section>
 
       <section className="panel p-4 sm:p-5">

@@ -61,6 +61,35 @@ it("lets beginners explore local options without a briefing or server call", () 
   expect(generate).not.toHaveBeenCalled();
 });
 
+it("renders angle brackets returned by the provider as text", async () => {
+  const historia = "A carta dizia <b>Boa viagem</b>.";
+  generate.mockResolvedValue({
+    ok: true,
+    requestId: "text-fixture",
+    usedFallback: false,
+    character: {
+      nome: "Aria",
+      raca: "Humana",
+      classe: "Exploradora",
+      nivel: 1,
+      vida: 8,
+      mana: 0,
+      historia,
+      atributos: [],
+      pericias: [],
+      habilidades: [],
+      itens: [],
+    },
+  });
+  render(<AiDialog open onOpenChange={vi.fn()} />);
+  fireEvent.change(screen.getByRole("textbox", { name: "Sua ideia" }), {
+    target: { value: "Uma arqueira" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Gerar ficha" }));
+  const paragraph = await screen.findByText(historia);
+  expect(paragraph.querySelector("b")).toBeNull();
+});
+
 it("applies a Tormenta20 draft through the local catalog without a server call", () => {
   render(<AiDialog open onOpenChange={vi.fn()} />);
   fireEvent.click(screen.getByRole("button", { name: "Tormenta20" }));

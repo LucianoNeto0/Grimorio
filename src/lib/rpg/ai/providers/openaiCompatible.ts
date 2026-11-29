@@ -1,6 +1,7 @@
 import { httpProviderError, networkProviderError } from "../errors";
 import type { LlmProvider, ProviderRequest } from "../provider";
 import type { ProviderResponse } from "../types";
+import { readBoundedJson } from "../../../server/body";
 
 export type CompatibleProviderOptions = {
   name: string;
@@ -99,6 +100,7 @@ export function createOpenAiCompatibleProvider(options: CompatibleProviderOption
           },
           body: JSON.stringify(body),
           signal: request.signal,
+          redirect: "error",
         });
       } catch (error) {
         throw networkProviderError({
@@ -116,13 +118,12 @@ export function createOpenAiCompatibleProvider(options: CompatibleProviderOption
           requestId: request.requestId,
           retryAfter: response.headers.get("retry-after"),
         });
-      const payload: unknown = await response.json().catch(() => null);
+      const payload = await readBoundedJson(response, 96 * 1024);
       const result = extract(payload);
-      if (!result.text) throw new Error(`${options.name} returned no text`);
       return {
         provider: options.name,
         model: options.model,
-        text: result.text,
+        text: result.text ?? "",
         ...(result.finishReason ? { rawFinishReason: result.finishReason } : {}),
       };
     },

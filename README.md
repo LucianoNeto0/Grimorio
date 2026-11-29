@@ -38,7 +38,7 @@ A configuração `vite.config.ts` diferencia os alvos de build. O build web mant
 ## Requisitos
 
 - Node.js 22 ou superior.
-- npm ou Bun.
+- npm para instalar dependências com o lockfile verificado pelo CI.
 - Para desenvolvimento com IA: uma chave do provedor configurada no ambiente do servidor.
 - Para limites de produção: Redis REST/Upstash configurado.
 - Para gerar o APK localmente: Android Studio e Android SDK.
@@ -110,7 +110,25 @@ O alvo APK mantém as fichas no armazenamento local do aparelho e não inclui a 
 
 ## Segurança e privacidade
 
-As chaves de IA não devem ser incluídas no bundle web nem no APK. A geração passa pelo servidor e o rate limiting usa um hash do endereço IP para formar as chaves do Redis. Ainda assim, não envie segredos, dados pessoais ou conteúdo privado para a aplicação sem avaliar o provedor de IA e sua política de retenção.
+### Dados e backup
+
+O Grimório não possui contas nem armazenamento de fichas no servidor. Fichas, fotos e temas ficam no armazenamento local. Quem compartilha o mesmo perfil de navegador ou aparelho pode acessar os dados locais. No Android, a política de backup do próprio aparelho também pode se aplicar. Ao pedir uma geração web, a ideia, o sistema e o nível seguem para a Groq. Evite enviar dados pessoais. Consulte a [política de retenção da Groq](https://console.groq.com/docs/your-data) antes de usar conteúdo privado.
+
+Em **Personagens**, exporte um backup JSON antes de trocar de dispositivo ou limpar os dados. O arquivo inclui a ficha aberta, fichas salvas e suas fotos. Guarde-o em local privado ou criptografado. A restauração é local e acrescenta cópias com novos IDs; temas e histórico de dados ficam fora desse backup. Para apagar os dados locais, limpe todos os dados do site ou aplicativo e remova as cópias exportadas que não deseja manter.
+
+### Operação e publicação
+
+- Use o `package-lock.json` com `npm ci` como referência do CI. O workflow **Security checks** verifica histórico de segredos, dependências, lint, tipos, testes, builds, bundles e o comportamento dos cabeçalhos no build web. CodeQL publica a análise estática no GitHub. Configure as verificações obrigatórias e valide o primeiro resultado antes de promover uma versão.
+- Proteja o Preview na Vercel e separe as credenciais e a instância do Redis/Upstash da produção. Preview mantém a IA desligada por padrão. Só use `AI_ALLOW_PREVIEW=true` com credenciais isoladas. A produção confia no IP fornecido pela Vercel e requer suas variáveis de sistema.
+- A cota contabiliza solicitações mesmo em falhas do provedor. Cada geração usa no máximo duas chamadas à Groq, incluindo retentativa e correção, com até 25 segundos de prazo para o provedor. Restrinja acesso aos logs técnicos, defina sua retenção e monitore 401, 403, 429, 5xx, timeout e abertura do circuit breaker.
+- Antes de publicar, confira HTTPS e os cabeçalhos no Preview protegido, teste no navegador e em um dispositivo Android e faça um ensaio de restauração com uma ficha fictícia. Guarde apenas o resultado e os IDs necessários para diagnóstico. Registre separadamente os testes que dependem do ambiente.
+
+### Resposta a incidentes
+
+1. Registre o horário, a versão e os IDs de diagnóstico. Restrinja o acesso às evidências e preserve os logs pertinentes.
+2. Para conter uso indevido da IA, configure `AI_GENERATION_ENABLED=false` no ambiente afetado e publique a configuração. Em caso de exposição confirmada, revogue a chave no provedor e substitua-a no ambiente correto.
+3. Determine o impacto, corrija a causa e valide em Preview com dados fictícios. Em caso de dúvida sobre o build, use um deployment conhecido e íntegro para recuperar o serviço.
+4. Reative somente após confirmar o funcionamento e a contenção. Registre causa, duração, impacto e teste de regressão. Avalie comunicações conforme os dados e as pessoas afetadas.
 
 ## Status
 

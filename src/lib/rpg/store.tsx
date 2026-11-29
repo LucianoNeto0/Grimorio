@@ -30,17 +30,17 @@ export function RpgProvider({ children }: { children: ReactNode }) {
   const [themes, setThemesState] = useState<SavedTheme[]>([]);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const sheetRef = useRef(sheet);
+  const presetsRef = useRef(presets);
 
   useEffect(() => {
     const s = normalizeSheet(load<Sheet | null>(KEYS.sheet, null));
     sheetRef.current = s;
     setSheet(s);
-    setPresetsState(
-      load<Preset[]>(KEYS.presets, []).map((preset) => ({
-        ...preset,
-        data: normalizeSheetSystem(preset.data),
-      })),
-    );
+    presetsRef.current = load<Preset[]>(KEYS.presets, []).map((preset) => ({
+      ...preset,
+      data: normalizeSheetSystem(preset.data),
+    }));
+    setPresetsState(presetsRef.current);
     setActiveIdState(load<string | null>(KEYS.active, null));
     const t = normalizeTheme(load<ThemeSettings | null>(KEYS.theme, null));
     setThemeState(t);
@@ -64,9 +64,15 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const setPresets = useCallback((p: Preset[]) => {
+  const setPresets = useCallback((value: Preset[] | ((current: Preset[]) => Preset[])) => {
+    const p = typeof value === "function" ? value(presetsRef.current) : value;
+    if (!save(KEYS.presets, p)) {
+      warnFull();
+      return false;
+    }
+    presetsRef.current = p;
     setPresetsState(p);
-    if (!save(KEYS.presets, p)) warnFull();
+    return true;
   }, []);
 
   const setActiveId = useCallback((id: string | null) => {
@@ -99,14 +105,14 @@ export function RpgProvider({ children }: { children: ReactNode }) {
 
   const saveActive = useCallback(() => {
     if (!activePreset) return;
-    setPresets(
+    const saved = setPresets(
       presets.map((p) =>
         p.id === activePreset.id
           ? { ...p, data: clone(sheetRef.current), updatedAt: Date.now() }
           : p,
       ),
     );
-    toast.success(`Salvo em “${activePreset.name}”`);
+    if (saved) toast.success(`Salvo em “${activePreset.name}”`);
   }, [activePreset, presets, setPresets]);
 
   const pushRoll = useCallback((r: RollResult) => {

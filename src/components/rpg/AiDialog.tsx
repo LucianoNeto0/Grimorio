@@ -175,7 +175,8 @@ export function AiDialog({
             <Sparkles className="size-5 text-primary" /> Criar personagem com IA
           </DialogTitle>
           <DialogDescription>
-            Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha.
+            Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha. Sua
+            ideia é enviada à Groq quando você pede uma geração.
           </DialogDescription>
         </DialogHeader>
 

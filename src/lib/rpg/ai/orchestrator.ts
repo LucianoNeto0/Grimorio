@@ -25,9 +25,11 @@ async function runProvider(
   prompt: string,
   requestId: string,
   deadlineAt: number,
+  budget: { remaining: number; signal: AbortSignal | undefined },
   regenerated = false,
 ): Promise<GeneratedCharacter | "invalid_output" | "provider_rate_limit" | null> {
   const circuitKey = `${provider.name}:${provider.model}`;
+  if (budget.remaining === 0 || budget.signal?.aborted) return null;
   if (!circuits.canRequest(circuitKey)) {
     logAiEvent({
       event: "ai_provider_skipped",
@@ -47,9 +49,12 @@ async function runProvider(
   const maxBackoffMs = positiveInt(process.env["AI_BACKOFF_MAX_MS"], 4000);
   const providerTimeoutMs = positiveInt(process.env["AI_PROVIDER_TIMEOUT_MS"], 8000);
 
-  for (let attempt = 0; attempt <= retries; attempt++) {
+  for (let attempt = 0; attempt <= retries && budget.remaining > 0; attempt++) {
     const remaining = deadlineAt - Date.now();
-    if (remaining <= 0) return null;
+    if (remaining <= 0 || budget.signal?.aborted) {
+      circuits.cancelProbe(circuitKey);
+      return null;
+    }
     const controller = new AbortController();
     const timer = setTimeout(
       () => controller.abort(new DOMException("Provider timeout", "TimeoutError")),
@@ -57,8 +62,16 @@ async function runProvider(
     );
     const startedAt = Date.now();
     try {
-      const response = await provider.generate({ prompt, signal: controller.signal, requestId });
-      const parsed = parseCharacterOutput(response.text);
+      budget.remaining--;
+      const signal = budget.signal
+        ? AbortSignal.any([controller.signal, budget.signal])
+        : controller.signal;
+      const response = await provider.generate({ prompt, signal, requestId });
+      signal.throwIfAborted();
+      const parsed =
+        response.rawFinishReason && response.rawFinishReason !== "stop"
+          ? { ok: false as const, message: "Provider did not finish normally" }
+          : parseCharacterOutput(response.text, true);
       const elapsedMs = Date.now() - startedAt;
       logAiEvent({
         event: "ai_provider_attempt",
@@ -88,6 +101,10 @@ async function runProvider(
         });
       return "invalid_output";
     } catch (error) {
+      if (budget.signal?.aborted) {
+        circuits.cancelProbe(circuitKey);
+        return null;
+      }
       const providerError = toProviderError(error, {
         provider: provider.name,
         model: provider.model,
@@ -121,13 +138,18 @@ async function runProvider(
           to: "open",
           count: transition.count,
         });
-      if (attempt >= retries || circuits.getState(circuitKey) === "open") return failure;
+      if (attempt >= retries || budget.remaining === 0 || circuits.getState(circuitKey) === "open")
+        return failure;
       const jitter = Math.min(300, positiveInt(process.env["AI_BACKOFF_JITTER_MS"], 300));
       const waitMs =
         providerError.retryAfterMs ?? computeBackoffMs(attempt, baseMs, maxBackoffMs, jitter);
       if (waitMs >= deadlineAt - Date.now()) return failure;
       try {
-        await sleepWithSignal(waitMs, AbortSignal.timeout(Math.max(1, deadlineAt - Date.now())));
+        const retryDeadline = AbortSignal.timeout(Math.max(1, deadlineAt - Date.now()));
+        await sleepWithSignal(
+          waitMs,
+          budget.signal ? AbortSignal.any([retryDeadline, budget.signal]) : retryDeadline,
+        );
       } catch {
         return failure;
       }
@@ -142,6 +164,7 @@ export async function generateWithGroq(
   input: GenerationInput,
   requestId: string,
   selection = resolveGeneration(input),
+  requestSignal?: AbortSignal,
 ): Promise<GenerateResult> {
   if (!selection) {
     return {
@@ -165,11 +188,13 @@ export async function generateWithGroq(
     };
   }
 
-  const deadlineAt = Date.now() + positiveInt(process.env["AI_REQUEST_DEADLINE_MS"], 25_000);
+  const deadlineAt =
+    Date.now() + Math.min(25_000, positiveInt(process.env["AI_REQUEST_DEADLINE_MS"], 25_000));
+  const budget = { remaining: 2, signal: requestSignal };
   const { id, profile, validationMode } = selection;
   const provider = createGroqProvider(key, model, profile);
   const prompt = buildSystemPrompt(input, selection);
-  const first = await runProvider(provider, prompt, requestId, deadlineAt);
+  const first = await runProvider(provider, prompt, requestId, deadlineAt, budget);
   if (!first || typeof first === "string") {
     return {
       ok: false,
@@ -203,6 +228,18 @@ export async function generateWithGroq(
   };
 
   let validation;
+  if (
+    (validationMode !== "block" || !profile.extra) &&
+    (first.nivel !== input.level || (first.systemId !== undefined && first.systemId !== id))
+  ) {
+    return {
+      ok: false,
+      category: "invalid_output",
+      message: "A IA devolveu um nível ou sistema diferente do solicitado.",
+      requestId,
+      retryable: true,
+    };
+  }
   if (validationMode !== "off" && profile.extra) {
     validation = validateCharacter(first, profile, input.level);
     logValidation(validation, false);
@@ -212,6 +249,7 @@ export async function generateWithGroq(
         `${prompt}\n\nCORRIJA A FICHA COMPLETA\n${correctionFeedback(validation.violations)}`,
         requestId,
         deadlineAt,
+        budget,
         true,
       );
       if (corrected && typeof corrected !== "string") {

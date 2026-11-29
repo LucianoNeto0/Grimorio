@@ -1,3 +1,5 @@
+import { isLocalRasterImage } from "./storage";
+
 export type PaletteKey = "pergaminho" | "noite" | "floresta" | "oceano" | "rubi" | "arcano";
 
 /** Hex approximations of the CSS palettes, used for previews and color-picker defaults. */
@@ -87,12 +89,20 @@ export function applyTheme(t: ThemeSettings | null) {
     return;
   }
   root.setAttribute("data-theme", t.pal);
-  if (t.tx) st.setProperty("--foreground", t.tx);
-  if (t.card) st.setProperty("--card", t.card);
-  if (t.ac) st.setProperty("--primary", t.ac);
-  if (t.bg) st.setProperty("--background", t.bg);
-  if (t.img) {
+  for (const [key, value] of [
+    ["--foreground", t.tx],
+    ["--card", t.card],
+    ["--primary", t.ac],
+    ["--background", t.bg],
+  ]) {
+    if (key && typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value))
+      st.setProperty(key, value);
+  }
+  if (isLocalRasterImage(t.img)) {
     st.setProperty("--bg-image", `url("${t.img}")`);
-    st.setProperty("--bg-dim", `${t.dim ?? 60}%`);
+    st.setProperty(
+      "--bg-dim",
+      `${typeof t.dim === "number" && Number.isFinite(t.dim) ? Math.max(0, Math.min(95, t.dim)) : 60}%`,
+    );
   }
 }
