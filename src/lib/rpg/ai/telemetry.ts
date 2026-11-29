@@ -16,6 +16,13 @@ export function logAiEvent(event: Record<string, unknown>) {
     "to",
     "count",
     "usedFallback",
+    "systemId",
+    "edition",
+    "validationMode",
+    "violationCodes",
+    "errorCount",
+    "warningCount",
+    "regenerated",
   ]);
   const safe: Record<string, string | number | boolean> = {};
   for (const [key, value] of Object.entries(event)) {

@@ -11,8 +11,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { DICE, rollCheck } from "@/lib/rpg/dice";
-import { BAR_COLORS, clampBar, clone, uid, type Section } from "@/lib/rpg/sheet";
+import { DICE, rollCheck, sheetRollModifier } from "@/lib/rpg/dice";
+import { BAR_COLORS, clampBar, clone, uid, type NumRow, type Section } from "@/lib/rpg/sheet";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { cn } from "@/lib/utils";
 
@@ -379,10 +379,17 @@ function NumSection({
       ? String(firstDie)
       : "";
 
-  const roll = (label: string, v: number | string, sides = 20) => {
-    const r = rollCheck(label || "Teste", parseInt(String(v)) || 0, sides);
+  const modifier = (row: NumRow) => sheetRollModifier(row.v, section.rollMode);
+  const roll = (row: NumRow) => {
+    const bonus = modifier(row);
+    if (bonus === null) return;
+    const r = rollCheck(row.l || "Teste", bonus, row.die ?? 20);
     pushRoll(r);
     showRoll(r);
+  };
+  const modifierLabel = (row: NumRow) => {
+    const bonus = modifier(row);
+    return bonus === null ? "—" : bonus >= 0 ? `+${bonus}` : String(bonus);
   };
 
   if (tiles)
@@ -401,11 +408,15 @@ function NumSection({
               value={r.v}
               onChange={(e) => setVal(r.id, e.target.value)}
             />
+            {section.rollMode && (
+              <span className="text-xs text-muted-foreground">Mod. {modifierLabel(r)}</span>
+            )}
             <button
               type="button"
-              onClick={() => roll(r.l, r.v, r.die ?? 20)}
-              className="mt-1 flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground"
-              aria-label={`Rolar d${r.die ?? 20} + ${r.l}`}
+              onClick={() => roll(r)}
+              disabled={modifier(r) === null}
+              className="mt-1 flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+              aria-label={`Rolar d${r.die ?? 20} para ${r.l}`}
             >
               <Dices className="size-3" /> d{r.die ?? 20}
             </button>
@@ -460,6 +471,9 @@ function NumSection({
             placeholder="0"
             onChange={(e) => setVal(r.id, e.target.value)}
           />
+          {section.rollMode && !edit && (
+            <span className="text-xs text-muted-foreground">Mod. {modifierLabel(r)}</span>
+          )}
           {edit ? (
             <>
               <DiePicker
@@ -492,8 +506,9 @@ function NumSection({
             <Button
               size="icon-sm"
               variant="soft"
-              onClick={() => roll(r.l, r.v, r.die ?? 20)}
-              aria-label={`Rolar d${r.die ?? 20} + ${r.l}`}
+              onClick={() => roll(r)}
+              disabled={modifier(r) === null}
+              aria-label={`Rolar d${r.die ?? 20} para ${r.l}`}
             >
               <span className="flex items-center gap-1">
                 <Dices />d{r.die ?? 20}

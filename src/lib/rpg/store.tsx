@@ -2,7 +2,16 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { toast } from "sonner";
 
 import type { RollResult } from "./dice";
-import { baseSheet, clone, normalizeSheet, sameSheet, uid, type Preset, type Sheet } from "./sheet";
+import {
+  baseSheet,
+  clone,
+  normalizeSheet,
+  normalizeSheetSystem,
+  sameSheet,
+  uid,
+  type Preset,
+  type Sheet,
+} from "./sheet";
 import { prependRollHistory, RpgContext, type HistoryEntry, type RpgStore } from "./store-context";
 import { KEYS, load, save } from "./storage";
 import { applyTheme, normalizeTheme, type SavedTheme, type ThemeSettings } from "./theme";
@@ -26,7 +35,12 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     const s = normalizeSheet(load<Sheet | null>(KEYS.sheet, null));
     sheetRef.current = s;
     setSheet(s);
-    setPresetsState(load<Preset[]>(KEYS.presets, []));
+    setPresetsState(
+      load<Preset[]>(KEYS.presets, []).map((preset) => ({
+        ...preset,
+        data: normalizeSheetSystem(preset.data),
+      })),
+    );
     setActiveIdState(load<string | null>(KEYS.active, null));
     const t = normalizeTheme(load<ThemeSettings | null>(KEYS.theme, null));
     setThemeState(t);

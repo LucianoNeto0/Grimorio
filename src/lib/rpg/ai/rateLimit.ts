@@ -136,10 +136,10 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
       String(10 * 60),
       String(24 * 60 * 60),
     ]);
-    if (!Array.isArray(result) || result[0] !== 1) {
-      console.info(JSON.stringify({ event: "ai_rate_limit", category: "rate_limit" }));
+    if (Array.isArray(result) && result[0] === 0 && [1, 2, 3].includes(result[1])) {
       return { ok: false, category: "rate_limit", retryable: true };
     }
+    if (!Array.isArray(result) || result[0] !== 1) throw new Error("Invalid quota response");
 
     let finalized = false;
     return {

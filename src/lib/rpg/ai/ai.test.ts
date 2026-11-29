@@ -4,7 +4,7 @@ import { categoryForStatus, parseRetryAfter } from "./errors";
 import { parseCharacterOutput, GeneratedCharacterSchema } from "./output";
 import { computeBackoffMs } from "./retry";
 import { CircuitBreaker } from "./circuitBreaker";
-import { generateWithFallback } from "./orchestrator";
+import { generateWithGroq } from "./orchestrator";
 import { createNvidiaProvider } from "./providers/nvidia";
 import { createGroqProvider } from "./providers/groq";
 import { createOpenRouterProvider } from "./providers/openrouter";
@@ -249,14 +249,17 @@ describe("AI resilience utilities", () => {
   it("returns a configuration error instead of silently creating an offline template", async () => {
     const input = { idea: "Uma arqueira errante", system: "Sistema próprio", level: 4 };
     vi.stubEnv("GROQ_API_KEY", "");
-    vi.stubEnv("GEMINI_API_KEY", "");
-    vi.stubEnv("NVIDIA_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "");
+    vi.stubEnv("GEMINI_API_KEY", "unused-test-key");
+    vi.stubEnv("NVIDIA_API_KEY", "unused-test-key");
+    vi.stubEnv("OPENROUTER_API_KEY", "unused-test-key");
     vi.stubEnv("AI_PROVIDER_ORDER", "groq,gemini,nvidia,openrouter,template");
-    const result = await generateWithFallback(input, "test-request-id");
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const result = await generateWithGroq(input, "test-request-id");
+    expect(fetch).not.toHaveBeenCalled();
     expect(result).toMatchObject({ ok: false, category: "configuration", retryable: false });
     if (!result.ok) {
-      expect(result.message).toContain("Nenhum provedor");
+      expect(result.message).toContain("não está configurada");
     }
   });
 
@@ -288,7 +291,7 @@ describe("AI resilience utilities", () => {
       }),
     );
 
-    const result = await generateWithFallback(
+    const result = await generateWithGroq(
       { idea: "Uma exploradora", system: "Genérico", level: 1 },
       "retry-contract-test",
     );
@@ -325,13 +328,13 @@ describe("AI resilience utilities", () => {
       ),
     );
 
-    const result = await generateWithFallback(
+    const result = await generateWithGroq(
       { idea: "Uma exploradora", system: "Genérico", level: 2 },
       "timeout-contract-test",
     );
     expect(result).toMatchObject({ ok: false, category: "provider_unavailable", retryable: true });
     if (!result.ok) {
-      expect(result.message).toContain("não conseguiram");
+      expect(result.message).toContain("não conseguiu");
     }
   });
 });

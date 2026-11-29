@@ -1,7 +1,8 @@
 import { createOpenAiCompatibleProvider } from "./openaiCompatible";
-import { groqCharacterSchema } from "../groqSchema";
+import { groqSchemaForProfile } from "../groqSchema";
+import type { RpgSystemProfile } from "../../systems/types";
 
-export function createGroqProvider(apiKey: string, model: string) {
+export function createGroqProvider(apiKey: string, model: string, profile?: RpgSystemProfile) {
   return createOpenAiCompatibleProvider({
     name: "groq",
     model,
@@ -15,7 +16,7 @@ export function createGroqProvider(apiKey: string, model: string) {
       json_schema: {
         name: "grimorio_character",
         strict: true,
-        schema: groqCharacterSchema,
+        schema: groqSchemaForProfile(profile),
       },
     },
     extraBody: { reasoning_effort: "low" },

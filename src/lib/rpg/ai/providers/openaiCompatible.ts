@@ -16,7 +16,7 @@ export type CompatibleProviderOptions = {
 };
 
 const systemInstruction =
-  "Gere uma ficha de personagem de RPG em português do Brasil. Retorne somente JSON válido com os campos nome, raca, classe, nivel, vida, mana, atributos, pericias, habilidades, itens e historia. Use 1 a 12 atributos e no máximo 12 itens em cada lista. Uma informação curta por campo. Não invente regras oficiais; siga o sistema informado e marque detalhes incertos como sugestões.";
+  "Gere uma ficha de personagem de RPG em português do Brasil. Retorne somente JSON válido. Inclua nome, raca, classe, nivel, vida, mana, atributos, pericias, habilidades, itens e historia, além dos campos extras pedidos no contrato de saída. Use 1 a 12 atributos e no máximo 12 itens em cada lista. Uma informação curta por campo. Não invente regras oficiais. Siga o sistema informado e marque detalhes incertos como sugestões.";
 
 const creativeSystemInstruction = [
   systemInstruction,

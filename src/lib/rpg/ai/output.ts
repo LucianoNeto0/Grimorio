@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import type { GeneratedCharacter } from "./types";
+import { SYSTEM_IDS } from "../systems/types";
 
 const noControls = (value: string) =>
   Array.from(value).every((character) => {
@@ -11,6 +12,11 @@ const text = (max: number) =>
   z.string().max(max).refine(noControls, "Control characters are not allowed");
 const requiredText = (max: number) => text(max).trim().min(1);
 const finite = (min: number, max: number) => z.number().finite().min(min).max(max);
+const creationTipSchema = z.strictObject({
+  campo: requiredText(48),
+  sugestao: requiredText(240),
+  motivo: requiredText(200),
+});
 
 export const GeneratedCharacterSchema = z
   .object({
@@ -52,6 +58,12 @@ export const GeneratedCharacterSchema = z
       )
       .max(12),
     historia: requiredText(8000),
+    sugestoes: z.array(creationTipSchema).max(4).optional(),
+    systemId: z.enum(SYSTEM_IDS).optional(),
+    edition: requiredText(60).optional(),
+    systemData: z
+      .record(z.string().max(60), z.union([text(240), z.number().finite(), z.boolean(), z.null()]))
+      .optional(),
   })
   .strict();
 
@@ -220,6 +232,17 @@ function normalizeItems(value: unknown): unknown {
   return Object.entries(value).map(([nome, item]) => normalizeRow(item, nome));
 }
 
+function normalizeTips(value: unknown) {
+  if (!Array.isArray(value)) return undefined;
+  const tips = value.slice(0, 12).flatMap((tip: unknown) => {
+    const parsed = creationTipSchema.safeParse(tip);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return tips
+    .filter((tip, i) => tips.findIndex((other) => other.sugestao === tip.sugestao) === i)
+    .slice(0, 4);
+}
+
 function normalizeCharacterShape(value: unknown): unknown {
   if (!isRecord(value)) return value;
   return {
@@ -236,6 +259,10 @@ function normalizeCharacterShape(value: unknown): unknown {
     habilidades: normalizeAbilities(field(value, ["habilidades", "abilities"])),
     itens: normalizeItems(field(value, ["itens", "items", "equipment"])),
     historia: field(value, ["historia", "hist\u00f3ria", "backstory", "history"]),
+    sugestoes: normalizeTips(value["sugestoes"]),
+    systemId: SYSTEM_IDS.find((id) => id === value["systemId"]),
+    edition: value["edition"],
+    systemData: value["systemData"],
   };
 }
 

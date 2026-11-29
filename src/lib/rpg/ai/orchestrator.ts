@@ -2,14 +2,13 @@ import { CircuitBreaker } from "./circuitBreaker";
 import { toProviderError } from "./errors";
 import { parseCharacterOutput } from "./output";
 import { computeBackoffMs, sleepWithSignal } from "./retry";
-import type { TemplateInput } from "./templates";
 import { logAiEvent } from "./telemetry";
 import type { LlmProvider } from "./provider";
-import type { GenerateResult } from "./types";
-import { createGeminiProvider } from "./providers/gemini";
+import type { GeneratedCharacter, GenerateResult } from "./types";
 import { createGroqProvider } from "./providers/groq";
-import { createNvidiaProvider } from "./providers/nvidia";
-import { createOpenRouterProvider } from "./providers/openrouter";
+import { buildSystemPrompt, correctionFeedback } from "../systems/prompt";
+import { resolveGeneration, type GenerationInput } from "../systems/registry";
+import { validateCharacter } from "../systems/validation";
 
 const circuits = new CircuitBreaker(
   positiveInt(process.env["AI_CIRCUIT_FAILURE_THRESHOLD"], 5),
@@ -21,83 +20,16 @@ function positiveInt(value: string | undefined, fallback: number) {
   return Number.isInteger(number) && number > 0 ? number : fallback;
 }
 
-function configuredProviders(): LlmProvider[] {
-  const geminiKey = process.env["GEMINI_API_KEY"]?.trim();
-  const geminiModel =
-    process.env["GEMINI_MODEL"]?.trim() ||
-    process.env["GEMINI_MODELS"]?.split(",")[0]?.trim() ||
-    "gemini-3.8-flash";
-  const configs: Record<string, LlmProvider | undefined> = {};
-  const add = (name: string, configured: boolean, factory: () => LlmProvider) => {
-    if (!configured) return;
-    try {
-      configs[name] = factory();
-    } catch {
-      safeLog({ event: "ai_provider_configuration", provider: name, category: "configuration" });
-    }
-  };
-  const groqKey = process.env["GROQ_API_KEY"]?.trim();
-  const groqModel = process.env["GROQ_MODEL"]?.trim();
-  add("groq", Boolean(groqKey && groqModel), () => createGroqProvider(groqKey!, groqModel!));
-  add("gemini", Boolean(geminiKey), () => createGeminiProvider(geminiKey!, geminiModel));
-  const nvidiaKey = process.env["NVIDIA_API_KEY"]?.trim();
-  const nvidiaModel = process.env["NVIDIA_MODEL"]?.trim();
-  add("nvidia", Boolean(nvidiaKey && nvidiaModel), () =>
-    createNvidiaProvider(nvidiaKey!, nvidiaModel!, process.env["NVIDIA_BASE_URL"]?.trim()),
-  );
-  const openRouterKey = process.env["OPENROUTER_API_KEY"]?.trim();
-  const openRouterModel = process.env["OPENROUTER_MODEL"]?.trim();
-  add("openrouter", Boolean(openRouterKey && openRouterModel), () =>
-    createOpenRouterProvider(
-      openRouterKey!,
-      openRouterModel!,
-      process.env["OPENROUTER_BASE_URL"]?.trim(),
-    ),
-  );
-  const order = (process.env["AI_PROVIDER_ORDER"] || "groq,gemini,nvidia,openrouter")
-    .split(",")
-    .map((name) => name.trim().toLowerCase())
-    .filter(Boolean);
-  return order.flatMap((name) =>
-    name === "template" ? [] : configs[name] ? [configs[name]!] : [],
-  );
-}
-
-function safeLog(event: Record<string, unknown>) {
-  logAiEvent(event);
-}
-
-function guideForSystem(system: string) {
-  const normalized = system.trim().toLowerCase();
-  if (normalized.includes("d&d") || normalized.includes("dnd")) {
-    return "Use D&D 5e-inspired terminology. Use the six core abilities FOR, DES, CON, INT, SAB and CAR, plus fitting proficiencies, class features and equipment. Keep values plausible for the chosen level.";
-  }
-  if (normalized.includes("tormenta")) {
-    return "Use Tormenta20-inspired terminology. Use FOR, DES, CON, INT, SAB and CAR, meaningful pericias, powers and equipment appropriate to the chosen level. Keep values plausible without claiming an official build.";
-  }
-  if (normalized.includes("ordem paranormal")) {
-    return "Use Ordem Paranormal-inspired terminology. Use AGI, FOR, INT, PRE and VIG, appropriate pericias, origin, combat or paranormal abilities and equipment that fits the character concept.";
-  }
-  if (normalized.includes("pathfinder")) {
-    return "Use Pathfinder-inspired terminology. Use FOR, DES, CON, INT, SAB and CAR, relevant trained skills, ancestry or class feats and equipment appropriate to the chosen level.";
-  }
-  return "Adapt the attributes, skills, abilities and equipment to the selected system. If the system is custom or unclear, make coherent suggestions instead of claiming official rules.";
-}
-
 async function runProvider(
   provider: LlmProvider,
   prompt: string,
   requestId: string,
   deadlineAt: number,
-  fallbackIndex: number,
-): Promise<{
-  character: import("./types").GeneratedCharacter;
-  provider: string;
-  model: string;
-} | null> {
+  regenerated = false,
+): Promise<GeneratedCharacter | "invalid_output" | "provider_rate_limit" | null> {
   const circuitKey = `${provider.name}:${provider.model}`;
   if (!circuits.canRequest(circuitKey)) {
-    safeLog({
+    logAiEvent({
       event: "ai_provider_skipped",
       requestId,
       provider: provider.name,
@@ -106,7 +38,7 @@ async function runProvider(
     });
     return null;
   }
-  const configuredRetries = Number(process.env["AI_MAX_RETRIES"] ?? 1);
+  const configuredRetries = regenerated ? 0 : Number(process.env["AI_MAX_RETRIES"] ?? 1);
   const retries =
     Number.isInteger(configuredRetries) && configuredRetries >= 0
       ? Math.min(2, configuredRetries)
@@ -128,24 +60,24 @@ async function runProvider(
       const response = await provider.generate({ prompt, signal: controller.signal, requestId });
       const parsed = parseCharacterOutput(response.text);
       const elapsedMs = Date.now() - startedAt;
-      safeLog({
+      logAiEvent({
         event: "ai_provider_attempt",
         requestId,
         provider: provider.name,
         model: provider.model,
-        fallbackIndex,
         attempt,
         elapsedMs,
+        regenerated,
         outputValid: parsed.ok,
         ...(!parsed.ok ? { category: "invalid_output", reason: parsed.message } : {}),
       });
       if (parsed.ok) {
         circuits.recordSuccess(circuitKey);
-        return { character: parsed.character, provider: provider.name, model: provider.model };
+        return parsed.character;
       }
       const transition = circuits.recordFailure(circuitKey);
       if (transition.opened)
-        safeLog({
+        logAiEvent({
           event: "ai_circuit_transition",
           requestId,
           provider: provider.name,
@@ -154,7 +86,7 @@ async function runProvider(
           to: "open",
           count: transition.count,
         });
-      return null;
+      return "invalid_output";
     } catch (error) {
       const providerError = toProviderError(error, {
         provider: provider.name,
@@ -162,14 +94,15 @@ async function runProvider(
         requestId,
       });
       const elapsedMs = Date.now() - startedAt;
-      safeLog({
+      const failure = providerError.status === 429 ? "provider_rate_limit" : null;
+      logAiEvent({
         event: "ai_provider_attempt",
         requestId,
         provider: provider.name,
         model: provider.model,
-        fallbackIndex,
         attempt,
         elapsedMs,
+        regenerated,
         category: providerError.category,
         status: providerError.status,
       });
@@ -179,7 +112,7 @@ async function runProvider(
       }
       const transition = circuits.recordFailure(circuitKey);
       if (transition.opened)
-        safeLog({
+        logAiEvent({
           event: "ai_circuit_transition",
           requestId,
           provider: provider.name,
@@ -188,15 +121,15 @@ async function runProvider(
           to: "open",
           count: transition.count,
         });
-      if (attempt >= retries || circuits.getState(circuitKey) === "open") return null;
+      if (attempt >= retries || circuits.getState(circuitKey) === "open") return failure;
       const jitter = Math.min(300, positiveInt(process.env["AI_BACKOFF_JITTER_MS"], 300));
       const waitMs =
         providerError.retryAfterMs ?? computeBackoffMs(attempt, baseMs, maxBackoffMs, jitter);
-      if (waitMs >= deadlineAt - Date.now()) return null;
+      if (waitMs >= deadlineAt - Date.now()) return failure;
       try {
         await sleepWithSignal(waitMs, AbortSignal.timeout(Math.max(1, deadlineAt - Date.now())));
       } catch {
-        return null;
+        return failure;
       }
     } finally {
       clearTimeout(timer);
@@ -205,63 +138,124 @@ async function runProvider(
   return null;
 }
 
-export async function generateWithFallback(
-  input: TemplateInput,
+export async function generateWithGroq(
+  input: GenerationInput,
   requestId: string,
+  selection = resolveGeneration(input),
 ): Promise<GenerateResult> {
-  const deadlineMs = positiveInt(process.env["AI_REQUEST_DEADLINE_MS"], 25_000);
-  const deadlineAt = Date.now() + deadlineMs;
-  const prompt = `Sistema: ${input.system}\nNível: ${input.level}\nIdeia do jogador: ${input.idea}\n\nCrie a ficha completa.`;
-  const creativePrompt = `${prompt}\n\nMake the history, abilities and equipment reinforce the central conflict in the player idea.`;
-  const creativePromptWithSystem = `${creativePrompt}\n\nSystem guide: ${guideForSystem(input.system)}`;
-  let usedProvider: {
-    character: import("./types").GeneratedCharacter;
-    provider: string;
-    model: string;
-  } | null = null;
-  const providers = configuredProviders();
-  for (const [fallbackIndex, provider] of providers.entries()) {
-    if (Date.now() >= deadlineAt) break;
-    usedProvider = await runProvider(
-      provider,
-      creativePromptWithSystem,
-      requestId,
-      deadlineAt,
-      fallbackIndex,
-    );
-    if (usedProvider) break;
-  }
-  if (usedProvider) {
-    safeLog({
-      event: "ai_generation_success",
-      requestId,
-      provider: usedProvider.provider,
-      model: usedProvider.model,
-      usedFallback: false,
-    });
+  if (!selection) {
     return {
-      ok: true,
-      character: usedProvider.character,
+      ok: false,
+      category: "invalid_input",
+      message: "Confira a edição e o nível do personagem.",
       requestId,
-      usedFallback: false,
+      retryable: false,
     };
   }
-  const category = providers.length === 0 ? "configuration" : "provider_unavailable";
-  safeLog({
-    event: "ai_generation_failed",
-    requestId,
-    fallbackIndex: providers.length,
-    category,
-    elapsedMs: deadlineMs - Math.max(0, deadlineAt - Date.now()),
-  });
+
+  const key = process.env["GROQ_API_KEY"]?.trim();
+  const model = process.env["GROQ_MODEL"]?.trim();
+  if (!key || !model) {
+    return {
+      ok: false,
+      category: "configuration",
+      message: "A criação por IA não está configurada.",
+      requestId,
+      retryable: false,
+    };
+  }
+
+  const deadlineAt = Date.now() + positiveInt(process.env["AI_REQUEST_DEADLINE_MS"], 25_000);
+  const { id, profile, validationMode } = selection;
+  const provider = createGroqProvider(key, model, profile);
+  const prompt = buildSystemPrompt(input, selection);
+  const first = await runProvider(provider, prompt, requestId, deadlineAt);
+  if (!first || typeof first === "string") {
+    return {
+      ok: false,
+      category: first ?? "provider_unavailable",
+      message:
+        first === "provider_rate_limit"
+          ? "A Groq atingiu o limite de uso. Você pode tentar novamente mais tarde."
+          : "A Groq não conseguiu gerar uma ficha completa agora.",
+      requestId,
+      retryable: true,
+    };
+  }
+
+  const logValidation = (
+    validation: ReturnType<typeof validateCharacter>,
+    regenerated: boolean,
+  ) => {
+    const errorCount = validation.violations.filter(({ severity }) => severity === "error").length;
+    logAiEvent({
+      event: "rpg_rule_validation",
+      requestId,
+      systemId: id,
+      edition: profile.edition,
+      provider: provider.name,
+      validationMode,
+      regenerated,
+      errorCount,
+      warningCount: validation.violations.length - errorCount,
+      violationCodes: [...new Set(validation.violations.map(({ code }) => code))].join(","),
+    });
+  };
+
+  let validation;
+  if (validationMode !== "off" && profile.extra) {
+    validation = validateCharacter(first, profile, input.level);
+    logValidation(validation, false);
+    if (validationMode === "block" && !validation.ok) {
+      const corrected = await runProvider(
+        provider,
+        `${prompt}\n\nCORRIJA A FICHA COMPLETA\n${correctionFeedback(validation.violations)}`,
+        requestId,
+        deadlineAt,
+        true,
+      );
+      if (corrected && typeof corrected !== "string") {
+        validation = validateCharacter(corrected, profile, input.level);
+        logValidation(validation, true);
+      }
+      if (!validation.ok) {
+        return {
+          ok: false,
+          category: "rule_validation",
+          requestId,
+          retryable: true,
+          message:
+            corrected === "provider_rate_limit"
+              ? "A Groq atingiu o limite de uso enquanto corrigia a ficha. Você pode escolher uma opção local ou tentar mais tarde."
+              : "Não foi possível obter uma ficha compatível com as regras do sistema. Revise a ideia ou escolha uma opção inicial.",
+        };
+      }
+    }
+  }
+
+  const {
+    systemId: _id,
+    edition: _edition,
+    systemData: _data,
+    ...common
+  } = validation?.normalizedCharacter ?? first;
   return {
-    ok: false,
-    category,
-    message:
-      category === "configuration"
-        ? "Nenhum provedor de IA está configurado neste ambiente."
-        : "Os provedores de IA não conseguiram gerar uma ficha válida agora.",
+    ok: true,
+    character: {
+      ...common,
+      systemId: id,
+      ...(profile.id === id ? { edition: profile.edition } : {}),
+      ...(validation?.normalizedCharacter.systemData
+        ? { systemData: validation.normalizedCharacter.systemData }
+        : {}),
+      validationStatus: !validation
+        ? "unchecked"
+        : validation.violations.length
+          ? "review"
+          : "valid",
+    },
     requestId,
-    retryable: category !== "configuration",
+    usedFallback: false,
+    ...(validation?.violations.length ? { violations: validation.violations } : {}),
   };
 }

@@ -1,18 +1,24 @@
+import type { RuleViolation, SheetSystem } from "../systems/types";
+
 export type AiErrorCategory =
   | "invalid_input"
   | "rate_limit"
+  | "provider_rate_limit"
   | "provider_timeout"
   | "provider_unavailable"
   | "provider_auth"
   | "provider_bad_request"
   | "provider_model_not_found"
   | "invalid_output"
+  | "rule_validation"
   | "configuration"
   | "rate_limit_store"
   | "deadline_exceeded"
   | "unknown";
 
-export type GeneratedCharacter = {
+export type CreationTip = { campo: string; sugestao: string; motivo: string };
+
+export type GeneratedCharacter = SheetSystem & {
   nome: string;
   raca: string;
   classe: string;
@@ -30,6 +36,7 @@ export type GeneratedCharacter = {
     descricao: string;
   }[];
   historia: string;
+  sugestoes?: CreationTip[] | undefined;
 };
 
 export type GenerateResult =
@@ -38,6 +45,7 @@ export type GenerateResult =
       character: GeneratedCharacter;
       requestId: string;
       usedFallback: boolean;
+      violations?: RuleViolation[];
     }
   | {
       ok: false;

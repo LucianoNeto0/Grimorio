@@ -1,3 +1,6 @@
+import type { SheetSystem } from "./systems/types";
+import { DND5E_EDITION } from "./systems/catalog";
+
 export type HeadField = { id: string; l: string; v: string };
 export type NumRow = { id: string; l: string; v: number | string; die?: number };
 /** `tags` hold short facts (attack bonus, damage); `d` a one-line description. */
@@ -7,7 +10,7 @@ export type FeatRow = { id: string; l: string; tag: string; d: string };
 export type BarRow = { id: string; l: string; v: number; max: number; c: string };
 
 export type Section =
-  | { id: string; t: string; type: "num"; rows: NumRow[] }
+  | { id: string; t: string; type: "num"; rows: NumRow[]; rollMode?: "dnd5e-score" }
   | { id: string; t: string; type: "list"; rows: ListRow[] }
   | { id: string; t: string; type: "feat"; rows: FeatRow[] }
   | { id: string; t: string; type: "bar"; rows: BarRow[] }
@@ -15,7 +18,7 @@ export type Section =
 
 export type SectionType = Section["type"];
 
-export type Sheet = { head: HeadField[]; secs: Section[]; photo?: string };
+export type Sheet = SheetSystem & { head: HeadField[]; secs: Section[]; photo?: string };
 
 export type Preset = { id: string; name: string; data: Sheet; updatedAt?: number };
 
@@ -27,6 +30,7 @@ export const BAR_COLORS = ["#c0392b", "#2e6fd0", "#2e9e5b", "#d4a017", "#8e44ad"
 
 export function baseSheet(): Sheet {
   return {
+    systemId: "generic",
     head: ["Nome", "Raça", "Classe / Arquétipo", "Nível"].map((l) => ({ id: uid(), l, v: "" })),
     secs: [
       {
@@ -69,6 +73,8 @@ export function newSection(type: SectionType): Section {
 export function stripSheet(s: Sheet): Sheet {
   const c = clone(s);
   delete c.photo;
+  delete c.validationStatus;
+  delete c.systemData;
   c.head.forEach((x) => (x.v = ""));
   c.secs.forEach((x) => {
     if (x.type === "num") x.rows.forEach((r) => (r.v = 0));
@@ -99,5 +105,24 @@ export function normalizeSheet(s: Sheet | null | undefined): Sheet {
     const bars = baseSheet().secs[0];
     if (bars) s.secs.unshift(bars);
   }
-  return s;
+  return normalizeSheetSystem(s);
+}
+
+/** D&D pilot sheets already store scores. Earlier unversioned sheets may store bonuses. */
+export function normalizeSheetSystem(sheet: Sheet): Sheet {
+  const result = { ...sheet, systemId: sheet.systemId ?? ("generic" as const) };
+  if (sheet.systemId !== "dnd5e" || sheet.edition !== DND5E_EDITION) return result;
+  if (sheet.secs.some((section) => section.type === "num" && section.rollMode)) return result;
+  const attributeId = sheet.secs.find(
+    (section) => section.type === "num" && section.t === "Atributos",
+  )?.id;
+  if (!attributeId) return result;
+  return {
+    ...result,
+    secs: sheet.secs.map((section) =>
+      section.type === "num" && section.id === attributeId
+        ? { ...section, rollMode: "dnd5e-score" }
+        : section,
+    ),
+  };
 }

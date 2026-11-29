@@ -6,6 +6,13 @@ export const rollDie = (sides: number, rng: Rng = Math.random) => 1 + Math.floor
 
 export const fmtMod = (m: number) => (m ? (m > 0 ? ` + ${m}` : ` − ${Math.abs(m)}`) : "");
 
+/** Values in a D&D ability section are scores. Other numeric sections already store bonuses. */
+export function sheetRollModifier(value: number | string, mode?: "dnd5e-score"): number | null {
+  if (!mode) return Number.parseInt(String(value)) || 0;
+  const score = Number(value);
+  return Number.isInteger(score) && score >= 1 && score <= 30 ? Math.floor((score - 10) / 2) : null;
+}
+
 export type RollResult = { total: number; text: string; crit?: "max" | "min" | undefined };
 
 /** Rolls a pool like {6: 2, 20: 1} plus a flat modifier. */

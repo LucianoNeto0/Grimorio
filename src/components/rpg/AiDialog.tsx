@@ -15,11 +15,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { generateCharacter } from "@/lib/rpg/ai.functions";
 import type { AiErrorCategory, GeneratedCharacter } from "@/lib/rpg/ai/types";
 import { createTemplateCharacter } from "@/lib/rpg/ai/templates";
+import { creationGuide, creationGuideText } from "@/lib/rpg/creationGuide";
 import { sheetFromAi } from "@/lib/rpg/fromAi";
+import { DND5E_EDITION, SYSTEMS, T20_EDITION } from "@/lib/rpg/systems/catalog";
+import { createDndStarter, recommendDndStarters } from "@/lib/rpg/systems/dnd5e/starterCatalog";
+import {
+  createT20Starter,
+  recommendT20Starters,
+} from "@/lib/rpg/systems/tormenta20/starterCatalog";
+import { SYSTEM_IDS, type RpgSystemId, type RuleViolation } from "@/lib/rpg/systems/types";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { cn } from "@/lib/utils";
 
-const SYSTEMS = ["Genérico", "D&D 5e", "Tormenta20", "Ordem Paranormal", "Pathfinder"];
 const IDEAS = [
   "Uma ladina halfling que rouba dos nobres para alimentar órfãos",
   "Um paladino anão amaldiçoado que perdeu a fé",
@@ -29,7 +36,8 @@ const IDEAS = [
 
 const errorMessages: Record<AiErrorCategory, string> = {
   invalid_input: "Confira a ideia, o sistema e o nível do personagem.",
-  rate_limit: "Você atingiu o limite temporário de criações. Tente novamente mais tarde.",
+  rate_limit: "O Grimório atingiu o limite de criações com IA para este período.",
+  provider_rate_limit: "A Groq atingiu o limite de uso. Tente novamente mais tarde.",
   provider_timeout: "A IA demorou mais que o esperado. Tente novamente.",
   provider_unavailable:
     "A IA está temporariamente indisponível. Você pode tentar novamente ou criar uma ficha manualmente.",
@@ -39,6 +47,8 @@ const errorMessages: Record<AiErrorCategory, string> = {
     "A criação por IA está temporariamente indisponível. Tente novamente mais tarde.",
   invalid_output:
     "A IA respondeu em um formato incompleto. Tente novamente com uma descrição mais simples.",
+  rule_validation:
+    "A ficha ainda contém regras incompatíveis após a tentativa de correção. Revise a ideia ou continue com uma ficha básica.",
   configuration: "A criação por IA não está configurada neste ambiente.",
   rate_limit_store:
     "A criação por IA está temporariamente indisponível. Tente novamente mais tarde.",
@@ -58,15 +68,39 @@ export function AiDialog({
   const generate = useServerFn(generateCharacter);
   const inFlight = useRef(false);
   const [idea, setIdea] = useState("");
-  const [system, setSystem] = useState("Genérico");
+  const [systemId, setSystemId] = useState<RpgSystemId>("generic");
   const [level, setLevel] = useState(1);
+  const maxLevel = SYSTEMS[systemId].maxLevel;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [localOpen, setLocalOpen] = useState(false);
   const [result, setResult] = useState<{
     character: GeneratedCharacter;
     usedFallback: boolean;
+    localStarter?: boolean;
+    violations?: RuleViolation[];
   } | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
+  const hasLocalCatalog = systemId === "dnd5e" || systemId === "tormenta20";
+  const localCards =
+    systemId === "tormenta20"
+      ? recommendT20Starters(idea).map((starter) => ({
+          ...starter,
+          build: () => createT20Starter(starter),
+        }))
+      : recommendDndStarters(idea).map((starter) => ({
+          ...starter,
+          build: () => createDndStarter(starter),
+        }));
+  const guide = result
+    ? creationGuide(
+        result.character,
+        result.character.systemId ?? systemId,
+        result.localStarter ? 1 : level,
+        result.violations,
+        result.localStarter ? "catalog" : result.usedFallback ? "template" : "ai",
+      )
+    : null;
 
   const run = async () => {
     if (inFlight.current || idea.trim().length < 3) return;
@@ -75,12 +109,18 @@ export function AiDialog({
     setError(null);
     setRequestId(null);
     try {
-      const r = await generate({ data: { idea, system, level } });
+      const r = await generate({ data: { idea, systemId, level } });
       setRequestId(r.requestId);
-      if (r.ok) setResult({ character: r.character, usedFallback: r.usedFallback });
-      else setError(errorMessages[r.category] ?? r.message);
+      if (r.ok) setResult(r);
+      else {
+        setError(
+          r.category === "rule_validation" ? r.message : (errorMessages[r.category] ?? r.message),
+        );
+        if (hasLocalCatalog) setLocalOpen(true);
+      }
     } catch {
       setError("Não foi possível falar com a IA agora. Tente novamente.");
+      if (hasLocalCatalog) setLocalOpen(true);
     } finally {
       inFlight.current = false;
       setLoading(false);
@@ -88,13 +128,36 @@ export function AiDialog({
   };
 
   const useTemplate = () => {
-    setResult({ character: createTemplateCharacter({ idea, system, level }), usedFallback: true });
+    setResult({
+      character: createTemplateCharacter({ idea, system: SYSTEMS[systemId].label, level }),
+      usedFallback: true,
+    });
     setError(null);
   };
 
+  const previewLocalStarter = (character: GeneratedCharacter) => {
+    setResult({ character, usedFallback: true, localStarter: true });
+    setError(null);
+    setRequestId(null);
+  };
+
   const apply = () => {
-    if (!result) return;
-    replaceSheet(sheetFromAi(result.character, sheet.photo));
+    if (!result || !guide) return;
+    const localNotes = result.localStarter
+      ? [
+          result.character.systemId === "tormenta20"
+            ? `Rascunho local de Tormenta20 Jogo do Ano, nível 1. Defesa base: ${result.character.systemData?.["defesaBase"]}. Acrescente os efeitos do equipamento e dos poderes escolhidos.`
+            : `Rascunho local de D&D 5e (2014), nível 1. CA inicial: ${result.character.systemData?.["classeArmadura"]}. Reveja esse valor se mudar a armadura, o escudo ou as escolhas da classe.`,
+          ...(idea.trim() ? [`Sua ideia original: ${idea.trim()}`] : []),
+        ]
+      : [];
+    replaceSheet(
+      sheetFromAi(
+        result.character,
+        sheet.photo,
+        [...localNotes, creationGuideText(guide)].join("\n\n"),
+      ),
+    );
     setActiveId(null);
     toast.success(`${result.character.nome} entrou na aventura!`, {
       description: "Salve em Personagens para não perder.",
@@ -112,7 +175,7 @@ export function AiDialog({
             <Sparkles className="size-5 text-primary" /> Criar personagem com IA
           </DialogTitle>
           <DialogDescription>
-            Descreva uma ideia e a IA monta a ficha completa, com história.
+            Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha.
           </DialogDescription>
         </DialogHeader>
 
@@ -126,15 +189,22 @@ export function AiDialog({
                 id="ai-idea"
                 value={idea}
                 maxLength={1200}
+                disabled={loading}
                 onChange={(e) => setIdea(e.target.value)}
-                placeholder="Ex.: um caçador de monstros cego que enxerga através de corvos"
+                placeholder="Ex.: Quero lutar corpo a corpo. Que raça e classe você sugere?"
+                aria-describedby="ai-idea-help"
                 className="mt-1.5 min-h-24 rounded-xl"
               />
+              <p id="ai-idea-help" className="mt-1 text-xs text-muted-foreground">
+                Uma pergunta ou um estilo de jogo já basta. Se você já escolheu nome, raça, classe
+                ou história, conte também.
+              </p>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {IDEAS.map((i) => (
                   <button
                     key={i}
                     type="button"
+                    disabled={loading}
                     onClick={() => setIdea(i)}
                     className="rounded-full border border-border bg-muted px-2.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
                   >
@@ -147,19 +217,26 @@ export function AiDialog({
             <div>
               <span className="eyebrow">Sistema</span>
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {SYSTEMS.map((s) => (
+                {SYSTEM_IDS.map((id) => (
                   <button
-                    key={s}
+                    key={id}
                     type="button"
-                    onClick={() => setSystem(s)}
+                    disabled={loading}
+                    aria-pressed={systemId === id}
+                    onClick={() => {
+                      setSystemId(id);
+                      setLevel((current) => Math.min(current, SYSTEMS[id].maxLevel));
+                      setError(null);
+                      setRequestId(null);
+                    }}
                     className={cn(
                       "rounded-full border border-border px-3 py-1.5 text-sm font-semibold transition-colors",
-                      system === s
+                      systemId === id
                         ? "border-primary bg-primary text-primary-foreground"
                         : "hover:border-primary/50",
                     )}
                   >
-                    {s}
+                    {SYSTEMS[id].label}
                   </button>
                 ))}
               </div>
@@ -172,6 +249,7 @@ export function AiDialog({
                   size="icon-sm"
                   variant="outline"
                   onClick={() => setLevel((l) => Math.max(1, l - 1))}
+                  disabled={loading || level <= 1}
                   aria-label="Diminuir nível"
                 >
                   −
@@ -180,7 +258,8 @@ export function AiDialog({
                 <Button
                   size="icon-sm"
                   variant="outline"
-                  onClick={() => setLevel((l) => Math.min(30, l + 1))}
+                  onClick={() => setLevel((l) => Math.min(maxLevel, l + 1))}
+                  disabled={loading || level >= maxLevel}
                   aria-label="Aumentar nível"
                 >
                   +
@@ -228,11 +307,69 @@ export function AiDialog({
                 </>
               )}
             </Button>
+            {hasLocalCatalog && (
+              <div className="space-y-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full"
+                  aria-expanded={localOpen}
+                  onClick={() => setLocalOpen((open) => !open)}
+                  disabled={loading}
+                >
+                  {localOpen
+                    ? "Ocultar opções sem IA"
+                    : `Ver opções de ${systemId === "dnd5e" ? "D&D" : "Tormenta20"} sem IA`}
+                </Button>
+                {localOpen && (
+                  <section
+                    aria-label={`Opções locais de ${SYSTEMS[systemId].label}`}
+                    className="space-y-2"
+                  >
+                    <p className="text-xs text-muted-foreground">
+                      {systemId === "tormenta20"
+                        ? "Rascunhos de Tormenta20 Jogo do Ano no nível 1, com origem e perícias iniciais."
+                        : "Opções de combate corpo a corpo do catálogo local de D&D 5e (2014). Os rascunhos começam no nível 1."}
+                    </p>
+                    {localCards.map((starter) => (
+                      <div
+                        key={starter.id}
+                        className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm"
+                      >
+                        <div>
+                          <p className="font-semibold">
+                            {starter.race} · {starter.characterClass}
+                          </p>
+                          <p className="text-xs text-primary">{starter.playStyle}</p>
+                        </div>
+                        <p className="text-muted-foreground">{starter.pitch}</p>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="soft"
+                          disabled={loading}
+                          onClick={() => previewLocalStarter(starter.build())}
+                        >
+                          Ver rascunho · {starter.characterClass}
+                        </Button>
+                      </div>
+                    ))}
+                  </section>
+                )}
+              </div>
+            )}
           </div>
         ) : (
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-muted/60 p-4">
               <p className="font-display text-2xl font-semibold">{result.character.nome}</p>
+              {result.character.systemId && (
+                <p className="text-sm text-muted-foreground">
+                  {SYSTEMS[result.character.systemId].label}
+                  {result.character.edition === DND5E_EDITION && " · 2014, SRD 5.1 (piloto)"}
+                  {result.character.edition === T20_EDITION && " · Jogo do Ano"}
+                </p>
+              )}
               <p className="text-sm text-muted-foreground">
                 {[
                   result.character.raca,
@@ -262,25 +399,118 @@ export function AiDialog({
                   ))}
                 </div>
               )}
-              <p className="mt-3 line-clamp-4 text-sm leading-relaxed">
-                {result.character.historia}
-              </p>
+              {result.character.historia && (
+                <p className="mt-3 line-clamp-4 text-sm leading-relaxed">
+                  {result.character.historia}
+                </p>
+              )}
+              {result.character.systemData && result.character.systemId === "tormenta20" && (
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  <div>
+                    <dt className="eyebrow">Origem</dt>
+                    <dd>{result.character.systemData["origem"]}</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">Defesa base</dt>
+                    <dd>{result.character.systemData["defesaBase"]}</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">PV</dt>
+                    <dd>{result.character.vida}</dd>
+                  </div>
+                  <div>
+                    <dt className="eyebrow">PM</dt>
+                    <dd>{result.character.mana}</dd>
+                  </div>
+                </dl>
+              )}
+              {result.character.systemData && result.character.systemId !== "tormenta20" && (
+                <dl className="mt-3 grid grid-cols-2 gap-2 text-sm">
+                  {result.character.systemData["antecedente"] && (
+                    <div>
+                      <dt className="eyebrow">Antecedente</dt>
+                      <dd>{result.character.systemData["antecedente"]}</dd>
+                    </div>
+                  )}
+                  <div>
+                    <dt className="eyebrow">Proficiência</dt>
+                    <dd>{result.character.systemData["bonusProficiencia"]}</dd>
+                  </div>
+                  {result.localStarter && (
+                    <>
+                      <div>
+                        <dt className="eyebrow">Pontos de vida</dt>
+                        <dd>{result.character.vida}</dd>
+                      </div>
+                      <div>
+                        <dt className="eyebrow">Classe de Armadura</dt>
+                        <dd>{result.character.systemData["classeArmadura"]}</dd>
+                      </div>
+                    </>
+                  )}
+                </dl>
+              )}
             </div>
-            {result.usedFallback && (
-              <p className="rounded-xl bg-primary/10 px-3 py-2 text-sm text-muted-foreground">
-                Esta é uma ficha inicial criada sem IA. Revise e personalize os campos antes de
-                usar.
-              </p>
+            {!!result.violations?.length && (
+              <div
+                role="status"
+                className="rounded-xl border border-border bg-muted/60 px-3 py-2 text-sm"
+              >
+                <p className="font-semibold">Avisos da conferência automática</p>
+                <ul className="mt-1 list-disc space-y-1 pl-5">
+                  {result.violations.map(({ code, path, message }, index) => (
+                    <li key={`${code}:${path}:${index}`}>
+                      {path === "historia" ? "História" : path} · {message}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {guide && (
+              <section
+                aria-labelledby="creation-guide-title"
+                className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm"
+              >
+                <div>
+                  <h3 id="creation-guide-title" className="font-semibold">
+                    Como terminar a ficha
+                  </h3>
+                  <p className="mt-1 text-muted-foreground">{guide.summary}</p>
+                </div>
+                {guide.tips.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold text-primary">Sugestões da IA</h4>
+                    <ul className="mt-1 space-y-2">
+                      {guide.tips.map(({ campo, sugestao, motivo }) => (
+                        <li key={sugestao} className="rounded-lg bg-muted/60 px-3 py-2">
+                          <p>
+                            <span className="font-semibold">{campo}</span> · {sugestao}
+                          </p>
+                          <p className="mt-0.5 text-muted-foreground">{motivo}</p>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                <div>
+                  <h4 className="text-xs font-semibold">O que conferir no livro ou com o mestre</h4>
+                  <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                    {guide.checks.map((check) => (
+                      <li key={check}>{check}</li>
+                    ))}
+                  </ul>
+                </div>
+              </section>
             )}
             <p className="text-xs text-muted-foreground">
               Usar esta ficha substitui a ficha aberta agora. A foto é mantida.
             </p>
             <div className="flex gap-2">
               <Button variant="outline" className="flex-1" onClick={() => setResult(null)}>
-                Tentar outra
+                Ajustar pedido
               </Button>
               <Button variant="hero" className="flex-1" onClick={apply}>
-                Usar esta ficha
+                Usar rascunho
               </Button>
             </div>
           </div>

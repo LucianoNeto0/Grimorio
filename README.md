@@ -19,7 +19,7 @@ Aplicação web e Android para criação e gerenciamento de fichas de RPG. O Gri
 
 ## Arquitetura resumida
 
-A interface é construída em React com TypeScript e TanStack Start. A camada de servidor mantém as chamadas aos provedores de IA fora do cliente. O fluxo de geração valida a entrada, aplica limites de uso, chama o Gemini ou uma API compatível, extrai o JSON retornado e valida o resultado antes de entregá-lo à interface.
+A interface é construída em React com TypeScript e TanStack Start. O servidor valida a entrada, aplica limites de uso, chama a Groq e valida o JSON retornado antes de entregá-lo à interface.
 
 A configuração `vite.config.ts` diferencia os alvos de build. O build web mantém a camada de servidor e a IA; o build Android gera uma SPA estática com Capacitor, sem incluir chaves ou chamadas de IA no aplicativo.
 
@@ -29,7 +29,7 @@ A configuração `vite.config.ts` diferencia os alvos de build. O build web mant
 - TanStack Start e TanStack Router.
 - Vite e Nitro com preset Vercel.
 - Tailwind CSS e Radix UI.
-- Google Gemini e provedores compatíveis com OpenAI, com saída JSON estruturada.
+- Groq com saída JSON estruturada.
 - Zod para validação de entrada e resposta.
 - Redis REST/Upstash para rate limiting.
 - Capacitor para empacotamento Android.
@@ -73,11 +73,11 @@ UPSTASH_REDIS_REST_KV_REST_API_TOKEN
 
 O limite padrão é de 2 gerações por IP a cada 10 minutos, 5 gerações por IP em 24 horas e 15 gerações globais em 24 horas. O teto global pode ser ajustado com `AI_GLOBAL_DAILY_LIMIT`. Em produção, se o Redis não estiver configurado ou estiver indisponível, as chamadas de IA são bloqueadas.
 
-## Provedores e resiliência da IA
+## Geração com IA e perfis de RPG
 
-`AI_PROVIDER_ORDER` define a prioridade (padrão: `groq,gemini,nvidia,openrouter`). Um provedor é ignorado quando sua chave ou modelo não está configurado. Para `openai/gpt-oss-120b`, o Groq usa JSON Schema estrito, evitando respostas com campos fora do formato esperado. Gemini usa `GEMINI_MODEL` (ou, por compatibilidade, somente o primeiro valor de `GEMINI_MODELS`); os demais precisam de modelo explícito: `GROQ_MODEL`, `NVIDIA_MODEL` e `OPENROUTER_MODEL`.
+A geração usa a Groq com `GROQ_API_KEY` e `GROQ_MODEL` no servidor. Use um modelo compatível com JSON Schema estrito, como `openai/gpt-oss-120b`. O servidor repete falhas transitórias dentro de um prazo global e usa um circuit breaker por instância. Quando a geração falha, a interface oferece uma ficha básica como ação explícita.
 
-O servidor tenta os provedores em série, com repetições apenas para falhas transitórias, timeout por provedor, prazo global e circuit breaker em memória por instância. Se nenhum provedor produzir uma ficha válida, a interface mostra o erro e oferece a ficha básica somente como ação explícita do usuário; ela não é apresentada como resultado da IA.
+O piloto D&D 5e usa o SRD 5.1 (2014). Consulte o [escopo, a fonte e os modos de ativação](docs/perfis-rpg.md).
 
 ## Verificações
 

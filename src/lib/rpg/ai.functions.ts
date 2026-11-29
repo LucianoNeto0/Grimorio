@@ -2,15 +2,19 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 import { reserveAiRequest } from "./ai/rateLimit";
-import { generateWithFallback } from "./ai/orchestrator";
+import { generateWithGroq } from "./ai/orchestrator";
 import type { GenerateResult } from "./ai/types";
+import { resolveGeneration } from "./systems/registry";
+import { SYSTEM_IDS } from "./systems/types";
 
 export type { GeneratedCharacter } from "./ai/types";
 
 const InputSchema = z
   .object({
     idea: z.string().trim().min(3).max(1200),
-    system: z.string().trim().max(60).default("Genérico"),
+    system: z.string().trim().max(60).optional(),
+    systemId: z.enum(SYSTEM_IDS).optional(),
+    edition: z.string().trim().min(1).max(60).optional(),
     level: z.number().int().min(1).max(30).default(1),
   })
   .strict();
@@ -20,7 +24,8 @@ export const generateCharacter = createServerFn({ method: "POST" })
   .handler(async ({ data }): Promise<GenerateResult> => {
     const requestId = crypto.randomUUID();
     const parsed = InputSchema.safeParse(data);
-    if (!parsed.success) {
+    const selection = parsed.success ? resolveGeneration(parsed.data) : null;
+    if (!parsed.success || !selection) {
       return {
         ok: false,
         category: "invalid_input",
@@ -32,12 +37,15 @@ export const generateCharacter = createServerFn({ method: "POST" })
 
     const reservation = await reserveAiRequest();
     if (!reservation.ok) {
+      console.info(
+        JSON.stringify({ event: "ai_request_rejected", requestId, category: reservation.category }),
+      );
       return {
         ok: false,
         category: reservation.category,
         message:
           reservation.category === "rate_limit"
-            ? "Você atingiu o limite temporário de criações. Tente novamente mais tarde."
+            ? "O Grimório atingiu o limite de criações com IA para este período. Tente novamente mais tarde."
             : "A criação com IA está temporariamente indisponível. Tente novamente mais tarde.",
         requestId,
         retryable: reservation.retryable,
@@ -45,8 +53,10 @@ export const generateCharacter = createServerFn({ method: "POST" })
     }
 
     try {
-      const result = await generateWithFallback(parsed.data, requestId);
-      await reservation.reservation.finalize(result.ok ? "provider_success" : "provider_failure");
+      const result = await generateWithGroq(parsed.data, requestId, selection);
+      const generated =
+        result.ok || result.category === "rule_validation" || result.category === "invalid_output";
+      await reservation.reservation.finalize(generated ? "provider_success" : "provider_failure");
       return result;
     } catch {
       await reservation.reservation.finalize("provider_failure");
