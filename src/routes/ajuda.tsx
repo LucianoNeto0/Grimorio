@@ -204,6 +204,13 @@ function HelpView() {
           rascunho. Evite incluir dados pessoais no pedido. A ficha editada, as fotos e os temas
           ficam no armazenamento deste navegador ou aparelho.
         </p>
+        {import.meta.env.VITE_ENABLE_WEB_ANALYTICS ? (
+          <p className="mt-3 text-sm text-muted-foreground">
+            A versão web usa o Vercel Web Analytics para contar visitas e visualizações de páginas.
+            O painel mostra estatísticas agregadas, como páginas visitadas e origem do tráfego. As
+            fichas e os textos enviados à IA não fazem parte dessas métricas.
+          </p>
+        ) : null}
         <p className="mt-3 flex items-start gap-2 text-sm text-muted-foreground">
           <Save className="mt-0.5 size-4 shrink-0 text-primary" />
           Dica: mantenha personagens importantes salvos e confira o indicador <strong>Salvo</strong>

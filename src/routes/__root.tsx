@@ -9,11 +9,20 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import type { ReactNode } from "react";
+import { Analytics, type BeforeSend } from "@vercel/analytics/react";
 
 import appCss from "../styles.css?url";
 import { AppShell } from "../components/rpg/AppShell";
 import { Toaster } from "../components/ui/sonner";
 import { RpgProvider } from "../lib/rpg/store";
+
+const sendPagePath: BeforeSend = (event) => {
+  if (event.type !== "pageview") return null;
+  const url = new URL(event.url);
+  url.search = "";
+  url.hash = "";
+  return { ...event, url: url.href };
+};
 
 function NotFoundComponent() {
   return (
@@ -122,6 +131,7 @@ function RootShell({ children }: { children: ReactNode }) {
       </head>
       <body>
         {children}
+        {import.meta.env.VITE_ENABLE_WEB_ANALYTICS ? <Analytics beforeSend={sendPagePath} /> : null}
         <Scripts />
       </body>
     </html>
