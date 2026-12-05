@@ -21,15 +21,17 @@ This work includes material taken from the System Reference Document 5.1 (“SRD
 
 ## Guia de criação
 
+O seletor local mostra as nove famílias de raça do Livro do Jogador de D&D 5e (2014) e as 17 raças do livro básico de Tormenta20 Jogo do Ano. Cada opção tem uma dica original e uma referência às regras. D&D combina uma variante padrão de cada família com guerreiro, bárbaro, ladino ou clérigo da Vida. Tormenta20 combina humano, anão ou minotauro com guerreiro, bárbaro ou ladino. Outras raças de Tormenta20 podem iniciar uma ficha manual com sistema, edição, raça e nível preservados, sem preencher recursos com valores presumidos.
+
 Na criação web, descreva o personagem com os detalhes que já decidiu e escolha o sistema e o nível. A Groq devolve o rascunho e sugestões para terminar a ficha na mesma resposta. A prévia separa sugestões personalizadas, avisos do validador e pontos para conferir no livro ou com o mestre. Ao aplicar, o guia vira uma seção editável da ficha.
 
 Nas fichas D&D identificadas pelo Grimório, a seção de atributos exibe a pontuação e usa o modificador na rolagem. A seção de perícias continua usando o bônus registrado em cada linha.
 
-Em D&D, uma pergunta aberta como “quero lutar corpo a corpo, o que você sugere?” pode iniciar a geração. O catálogo local oferece três rascunhos de nível 1 baseados no SRD 5.1. Ele abre se houver falha na geração e também pode ser consultado por escolha do jogador, sem chamada ao servidor. As mensagens distinguem a cota do Grimório do limite da Groq.
+Em D&D, uma pergunta aberta como “quero lutar corpo a corpo, o que você sugere?” pode iniciar a geração. O catálogo local de nível 1 inclui guerreiro, bárbaro, ladino e clérigo da Vida com base no SRD 5.1. O jogador pode informar o nome e trocar uma perícia de classe em cada conjunto. O guerreiro pode trocar o escudo pela empunhadura com duas mãos. A ficha recebe PV, CA, os bônus das 18 perícias e os valores da arma principal. O clérigo inclui uma seleção inicial de magias, CD e espaços. O catálogo pode ser usado com a Groq indisponível ou por escolha do jogador.
 
 ## Tormenta20 Jogo do Ano
 
-O catálogo local oferece três rascunhos editáveis de nível 1. Os cálculos do piloto cobrem humanos e anões nas classes guerreiro, bárbaro e ladino. Ele usa compra de atributos, ajustes raciais, PV/PM iniciais, Defesa antes de equipamento e o bônus básico de perícias treinadas. A origem e as perícias dos rascunhos locais são escolhas sugeridas. Poderes, devoção, equipamento, efeitos sobre os bônus, magias e progressão precisam ser conferidos no livro. Níveis 2 a 20 seguem com geração orientada pelo prompt.
+O catálogo local calcula humanos, anões e minotauros de nível 1 nas classes guerreiro, bárbaro e ladino. O jogador pode informar o nome e escolher se começa com armadura de couro. A ficha recebe PV/PM, Defesa com e sem armadura, o ataque inicial e os bônus básicos das perícias treinadas. Minotauros recebem os ajustes raciais de atributos, o bônus racial de Defesa e o ataque com chifres. A origem e os treinamentos vêm do conjunto sugerido. Devoção, poderes de origem, outros equipamentos, magias e progressão precisam ser conferidos no livro. Níveis 2 a 20 seguem com geração orientada pelo prompt.
 
 Referência: _Tormenta20 — Livro Básico, Jogo do Ano_, 2ª edição, setembro de 2022, páginas 16–17, 19–20, 40, 64, 72, 84–93, 105 e 113–114. Consulte o [resumo oficial da Jambô](https://jamboeditora.com.br/wp-content/uploads/2023/06/Tormenta20-Resumo-de-Regras.pdf) e os [termos da editora](https://jamboeditora.com.br/licenca-aberta/).
 

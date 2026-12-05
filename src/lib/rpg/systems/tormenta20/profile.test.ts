@@ -6,6 +6,17 @@ import { t20LevelOneStats, t20PointCost } from "./rules";
 import { createT20Starter, recommendT20Starters } from "./starterCatalog";
 
 describe("Tormenta20 Jogo do Ano", () => {
+  it.each(["Anão", "Humano", "Minotauro"])("combines %s with all three starter classes", (race) => {
+    const characters = recommendT20Starters("", race).map(createT20Starter);
+    expect(characters.map(({ classe }) => classe)).toEqual(["Guerreiro", "Bárbaro", "Ladino"]);
+    for (const character of characters) {
+      expect(character.raca).toBe(race);
+      expect(validateCharacter(character, tormenta20Profile, 1)).toMatchObject({
+        ok: true,
+        violations: [],
+      });
+    }
+  });
   it("builds the catalog with valid point buy, race adjustments and base stats", () => {
     const options = recommendT20Starters("Quero defender o grupo");
     expect(options.map(({ base }) => t20PointCost(base))).toEqual([10, 10, 10]);

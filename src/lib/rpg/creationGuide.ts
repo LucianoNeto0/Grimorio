@@ -1,6 +1,67 @@
 import type { GeneratedCharacter } from "./ai/types";
 import type { RpgSystemId, RuleViolation } from "./systems/types";
 
+export function localCalculationNotes(character: GeneratedCharacter): string[] {
+  const ability = (name: string) => character.atributos.find(({ nome }) => nome === name)?.valor;
+  const constitution = ability("CON");
+  const dexterity = ability("DES");
+  if (constitution === undefined || dexterity === undefined) return [];
+  const data = character.systemData;
+  const attack = character.itens.find(({ bonus, dano }) => bonus && dano);
+
+  if (character.systemId === "tormenta20") {
+    const raceHp = character.raca === "Anão" ? 3 : 0;
+    const raceDefense = character.raca === "Minotauro" ? 1 : 0;
+    const startingHp = character.vida - constitution - raceHp;
+    const baseDefense = Number(data?.["defesaBase"]);
+    const armor = Number(data?.["defesa"]) - baseDefense;
+    const initial = String(data?.["atributosBase"] ?? "")
+      .split(",")
+      .map(Number);
+    const adjustments = character.atributos.flatMap(({ nome, valor }, index) => {
+      const change = valor - initial[index]!;
+      return change ? [`${nome} ${change > 0 ? "+" : "−"}${Math.abs(change)}`] : [];
+    });
+
+    return [
+      `Atributos: compra de 10 pontos. Ajustes de ${character.raca}: ${adjustments.join(", ")}.`,
+      `PV: ${startingHp} da classe, CON ${constitution}${raceHp ? " e 3 PV de anão" : ""} = ${character.vida}. PM iniciais da classe: ${character.mana}.`,
+      `Defesa: 10 de base, DES ${dexterity}${raceDefense ? ", +1 de Couro Rígido" : ""} e ${armor} do equipamento = ${data?.["defesa"]}.`,
+      ...(attack
+        ? [`Ataque com ${attack.nome}: ${attack.bonus} no teste de Luta e ${attack.dano} de dano.`]
+        : []),
+      "No livro Jogo do Ano, confira as seções Atributos Básicos, Raças, Classes, Perícias e Equipamento.",
+    ];
+  }
+
+  if (character.systemId === "dnd5e") {
+    const constitutionModifier = Math.floor((constitution - 10) / 2);
+    const dexterityModifier = Math.floor((dexterity - 10) / 2);
+    const hasItem = (name: string) => character.itens.some(({ nome }) => nome === name);
+    const armor = hasItem("Cota de malha")
+      ? "16 da cota de malha"
+      : hasItem("Armadura de couro")
+        ? `11 do couro e modificador de DES ${dexterityModifier}`
+        : `10 de base, modificador de DES ${dexterityModifier} e modificador de CON ${constitutionModifier} pela Defesa sem Armadura`;
+    const shield = hasItem("Escudo") ? ", +2 de escudo" : "";
+    const style = character.habilidades.some(
+      ({ nome, origem }) => nome === "Defesa" && origem === "Estilo de luta",
+    )
+      ? ", +1 do estilo Defesa"
+      : "";
+    return [
+      `Atributos: conjunto padrão de nível 1 com os ajustes de ${character.raca}.`,
+      `PV: ${data?.["dadoVida"]} do Dado de Vida da classe, modificador de CON ${constitutionModifier}${character.raca === "Anão da colina" ? " e 1 PV racial" : ""} = ${character.vida}.`,
+      `Classe de Armadura: ${armor}${shield}${style} = ${data?.["classeArmadura"]}. Bônus de proficiência do nível 1: +2.`,
+      ...(attack
+        ? [`Ataque com ${attack.nome}: ${attack.bonus} no teste e ${attack.dano} de dano.`]
+        : []),
+      "No Livro do Jogador (2014), confira os capítulos Criação de Personagem, Raças, Classes, Equipamento e Usando Atributos.",
+    ];
+  }
+  return [];
+}
+
 export function creationGuide(
   character: GeneratedCharacter,
   systemId: RpgSystemId,
@@ -30,8 +91,8 @@ export function creationGuide(
   const summaries = {
     catalog:
       systemId === "tormenta20"
-        ? "Este rascunho vem do catálogo de Tormenta20. Escolha um nome e confira os poderes e o equipamento para continuar."
-        : "Este rascunho vem do catálogo de D&D. Escolha um nome, um antecedente e as perícias para continuar.",
+        ? "Este rascunho vem do catálogo de Tormenta20. PV, PM, Defesa e ataque inicial foram calculados. Confira os benefícios da origem e os poderes que se aplicam."
+        : "Este rascunho vem do catálogo de D&D. PV, Classe de Armadura, perícias e ataque inicial foram calculados. Confira os traços da raça, as demais proficiências e o equipamento.",
     template:
       "Você começou com uma ficha básica. Preencha o que já decidiu e use a lista abaixo para completar o restante.",
     valid:
@@ -44,10 +105,12 @@ export function creationGuide(
       "A IA montou um rascunho a partir da sua ideia. Neste modo, a conferência das regras é manual. Use a lista abaixo para saber o que revisar.",
   };
   const summary = summaries[source === "ai" ? (character.validationStatus ?? "unchecked") : source];
-  return { checks, summary, tips: character.sugestoes ?? [], violations };
+  const calculations = source === "catalog" ? localCalculationNotes(character) : [];
+  return { checks, summary, tips: character.sugestoes ?? [], violations, calculations };
 }
 
 export function creationGuideText({
+  calculations,
   checks,
   summary,
   tips,
@@ -55,6 +118,9 @@ export function creationGuideText({
 }: ReturnType<typeof creationGuide>) {
   return [
     summary,
+    ...(calculations.length
+      ? ["Como a ficha foi calculada", ...calculations.map((line) => `• ${line}`)]
+      : []),
     ...(violations.length
       ? ["Pontos sinalizados na geração", ...violations.map(({ message }) => `• ${message}`)]
       : []),

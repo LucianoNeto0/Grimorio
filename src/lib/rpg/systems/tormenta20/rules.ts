@@ -12,6 +12,14 @@ const classes = {
 
 const pointCosts = [-1, 0, 1, 2, 4, 7];
 const dwarfAdjustments = [0, -1, 2, 0, 1, 0];
+const minotaurAdjustments = [2, 0, 1, 0, -1, 0];
+
+export function t20FixedRaceAdjustments(race: string) {
+  const key = normalizeTerm(race)
+    .replace(/^ana$/, "anao")
+    .replace(/^minotaura$/, "minotauro");
+  return key === "anao" ? dwarfAdjustments : key === "minotauro" ? minotaurAdjustments : undefined;
+}
 
 export function t20PointCost(base: number[]) {
   if (
@@ -26,10 +34,16 @@ export function t20LevelOneStats(race: string, characterClass: string, con: numb
   const classId = normalizeTerm(characterClass).replace(/a$/, "o");
   const ancestry = normalizeTerm(race)
     .replace(/^ana$/, "anao")
-    .replace(/^humana$/, "humano");
-  if (!Object.hasOwn(classes, classId) || !["humano", "anao"].includes(ancestry)) return null;
+    .replace(/^humana$/, "humano")
+    .replace(/^minotaura$/, "minotauro");
+  if (!Object.hasOwn(classes, classId) || !["humano", "anao", "minotauro"].includes(ancestry))
+    return null;
   const stats = classes[classId as keyof typeof classes];
-  return { pv: stats.pv + con + (ancestry === "anao" ? 3 : 0), pm: stats.pm, defesaBase: 10 + dex };
+  return {
+    pv: stats.pv + con + (ancestry === "anao" ? 3 : 0),
+    pm: stats.pm,
+    defesaBase: 10 + dex + (ancestry === "minotauro" ? 1 : 0),
+  };
 }
 
 const skills = new Map<string, (typeof t20Attributes)[number]>([
@@ -111,11 +125,14 @@ export function reviewT20LevelOne(
     );
     return character;
   }
-  if (["anao", "ana"].includes(race) && adjustment.some((n, i) => n !== dwarfAdjustments[i])) {
+  const fixed = t20FixedRaceAdjustments(race);
+  if (fixed && adjustment.some((n, i) => n !== fixed[i])) {
     issue(
-      "T20_DWARF_ATTRIBUTES",
+      ["anao", "ana"].includes(race) ? "T20_DWARF_ATTRIBUTES" : "T20_MINOTAUR_ATTRIBUTES",
       "atributos",
-      "Para anão, ajuste DES −1, CON +2 e SAB +1.",
+      ["anao", "ana"].includes(race)
+        ? "Para anão, ajuste DES −1, CON +2 e SAB +1."
+        : "Para minotauro, ajuste FOR +2, CON +1 e SAB −1.",
       "error",
     );
     return character;
@@ -125,7 +142,7 @@ export function reviewT20LevelOne(
     issue(
       "T20_SCOPE",
       "classe",
-      "O cálculo automático de PV e PM cobre humanos e anões guerreiros, bárbaros ou ladinos neste piloto.",
+      "O cálculo automático de PV e PM cobre humanos, anões e minotauros guerreiros, bárbaros ou ladinos.",
     );
     return character;
   }

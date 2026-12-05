@@ -30,7 +30,7 @@ it("opens local D&D recommendations on quota rejection and applies a local draft
   fireEvent.click(screen.getByRole("button", { name: "Gerar ficha" }));
   expect(await screen.findByText(/O Grimório atingiu o limite/)).toBeInTheDocument();
   const options = screen.getByRole("region", { name: "Opções locais de D&D 5e" });
-  expect(within(options).getAllByRole("button")).toHaveLength(3);
+  expect(within(options).getAllByRole("button")).toHaveLength(4);
   fireEvent.click(within(options).getByRole("button", { name: "Ver rascunho · Guerreiro" }));
   expect(screen.getByText(/Este rascunho vem do catálogo de D&D/)).toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
@@ -38,7 +38,7 @@ it("opens local D&D recommendations on quota rejection and applies a local draft
   expect(replaceSheet).toHaveBeenCalledWith(
     expect.objectContaining({
       systemId: "dnd5e",
-      systemData: { bonusProficiencia: 2, classeArmadura: 18 },
+      systemData: expect.objectContaining({ bonusProficiencia: 2, classeArmadura: 19 }),
       secs: expect.arrayContaining([
         expect.objectContaining({
           t: "Guia de criação",
@@ -102,7 +102,177 @@ it("applies a Tormenta20 draft through the local catalog without a server call",
     expect.objectContaining({
       edition: "jogo-do-ano-2022",
       systemId: "tormenta20",
-      head: expect.arrayContaining([expect.objectContaining({ l: "Origem", v: "Soldado" })]),
+      head: expect.arrayContaining([
+        expect.objectContaining({ l: "Origem", v: "Soldado" }),
+        expect.objectContaining({ l: "Defesa", v: "13" }),
+      ]),
     }),
   );
 });
+
+it("applies the chosen name, class skill and two-handed equipment to the D&D sheet", () => {
+  render(<AiDialog open onOpenChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "D&D 5e" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver opções de D&D sem IA" }));
+  fireEvent.change(screen.getByLabelText("Nome do personagem (opcional)"), {
+    target: { value: "Lina" },
+  });
+  fireEvent.change(screen.getAllByLabelText("Perícia da classe")[0]!, {
+    target: { value: "Sobrevivência" },
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: "Usar a espada com as duas mãos" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver rascunho · Guerreiro" }));
+  fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
+  expect(generate).not.toHaveBeenCalled();
+  expect(replaceSheet).toHaveBeenCalledWith(
+    expect.objectContaining({
+      head: expect.arrayContaining([
+        expect.objectContaining({ l: "Nome", v: "Lina" }),
+        expect.objectContaining({ l: "Classe de Armadura", v: "17" }),
+      ]),
+      secs: expect.arrayContaining([
+        expect.objectContaining({
+          t: "Perícias",
+          rows: expect.arrayContaining([
+            expect.objectContaining({ l: "Percepção", v: 2 }),
+            expect.objectContaining({ l: "Sobrevivência", v: 4 }),
+          ]),
+        }),
+        expect.objectContaining({
+          t: "Itens",
+          rows: expect.arrayContaining([
+            expect.objectContaining({ l: "Espada longa", tags: ["+5", "1d10+3"] }),
+          ]),
+        }),
+      ]),
+    }),
+  );
+});
+
+it("keeps an unarmored Tormenta20 starter's defense at its base value", () => {
+  render(<AiDialog open onOpenChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "Tormenta20" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver opções de Tormenta20 sem IA" }));
+  fireEvent.click(screen.getAllByRole("checkbox", { name: "Começar sem armadura" })[0]!);
+  fireEvent.click(screen.getByRole("button", { name: "Ver rascunho · Guerreiro" }));
+  fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
+  expect(replaceSheet).toHaveBeenCalledWith(
+    expect.objectContaining({
+      head: expect.arrayContaining([expect.objectContaining({ l: "Defesa", v: "11" })]),
+    }),
+  );
+});
+
+it("applies a level-one cleric with life-domain spells and casting stats", () => {
+  render(<AiDialog open onOpenChange={vi.fn()} />);
+  fireEvent.click(screen.getByRole("button", { name: "D&D 5e" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver opções de D&D sem IA" }));
+  fireEvent.click(screen.getByRole("button", { name: "Ver rascunho · Clérigo" }));
+  fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
+  expect(generate).not.toHaveBeenCalled();
+  expect(replaceSheet).toHaveBeenCalledWith(
+    expect.objectContaining({
+      systemData: expect.objectContaining({
+        cdMagia: 13,
+        ataqueMagico: 5,
+        espacosCirculo1: 2,
+        classeArmadura: 18,
+      }),
+      secs: expect.arrayContaining([
+        expect.objectContaining({
+          t: "Barras",
+          rows: expect.arrayContaining([expect.objectContaining({ l: "Vida", v: 12 })]),
+        }),
+        expect.objectContaining({
+          t: "Habilidades e traços",
+          rows: expect.arrayContaining([
+            expect.objectContaining({
+              l: "Magias preparadas",
+              d: expect.stringContaining("Curar Ferimentos e Bênção"),
+            }),
+          ]),
+        }),
+      ]),
+    }),
+  );
+});
+it.each([["Tormenta20", "Tormenta20", "Osteon", 17, "tormenta20", "jogo-do-ano-2022"]])(
+  "lets players browse all core %s races and start a manual sheet offline",
+  (label, catalog, race, count, id, edition) => {
+    render(<AiDialog open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    fireEvent.click(screen.getByRole("button", { name: `Ver opções de ${catalog} sem IA` }));
+    const selector = screen.getByLabelText("Raça do personagem");
+    expect(within(selector).getAllByRole("option")).toHaveLength(count + 1);
+    fireEvent.change(selector, { target: { value: race } });
+    expect(
+      screen.queryByRole("button", { name: "Ver rascunho · Guerreiro" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: `Começar ficha manual · ${race}` }));
+    fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
+    expect(generate).not.toHaveBeenCalled();
+    expect(replaceSheet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        systemId: id,
+        edition,
+        validationStatus: "unchecked",
+        head: expect.arrayContaining([expect.objectContaining({ l: "Raça", v: race })]),
+        secs: expect.arrayContaining([expect.objectContaining({ type: "bar", rows: [] })]),
+      }),
+    );
+  },
+);
+
+it.each([
+  ["Tormenta20", "Tormenta20", "Minotauro", "Minotauro", 23, 5, "Defesa", "15"],
+  ["D&D 5e", "D&D", "Tiefling", "Tiefling", 12, 15, "Classe de Armadura", "19"],
+])(
+  "calculates %s race and class choices without Groq",
+  (label, catalog, race, resultRace, hp, strength, defenseLabel, defense) => {
+    render(<AiDialog open onOpenChange={vi.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    fireEvent.click(screen.getByRole("button", { name: `Ver opções de ${catalog} sem IA` }));
+    fireEvent.change(screen.getByLabelText("Raça do personagem"), { target: { value: race } });
+    expect(
+      screen.queryByRole("button", { name: `Começar ficha manual · ${race}` }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver rascunho · Guerreiro" }));
+    expect(screen.getByText("Como a ficha foi calculada")).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`PV: .* = ${hp}\\.`))).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Usar rascunho" }));
+    expect(generate).not.toHaveBeenCalled();
+    expect(replaceSheet).toHaveBeenCalledWith(
+      expect.objectContaining({
+        head: expect.arrayContaining([
+          expect.objectContaining({ l: "Raça", v: resultRace }),
+          expect.objectContaining({ l: "Classe / Arquétipo", v: "Guerreiro" }),
+          expect.objectContaining({ l: defenseLabel, v: defense }),
+        ]),
+        secs: expect.arrayContaining([
+          expect.objectContaining({
+            t: "Barras",
+            rows: expect.arrayContaining([expect.objectContaining({ v: hp })]),
+          }),
+          expect.objectContaining({
+            t: "Atributos",
+            rows: expect.arrayContaining([expect.objectContaining({ l: "FOR", v: strength })]),
+          }),
+          expect.objectContaining({
+            t: "Guia de criação",
+            text: expect.stringContaining("Como a ficha foi calculada"),
+          }),
+          ...(race === "Minotauro"
+            ? [
+                expect.objectContaining({
+                  t: "Itens",
+                  rows: expect.arrayContaining([
+                    expect.objectContaining({ l: "Chifres", tags: ["+7", "1d6+5"] }),
+                  ]),
+                }),
+              ]
+            : []),
+        ]),
+      }),
+    );
+  },
+);

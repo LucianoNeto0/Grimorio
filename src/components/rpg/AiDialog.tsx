@@ -18,9 +18,14 @@ import { createTemplateCharacter } from "@/lib/rpg/ai/templates";
 import { creationGuide, creationGuideText } from "@/lib/rpg/creationGuide";
 import { sheetFromAi } from "@/lib/rpg/fromAi";
 import { DND5E_EDITION, SYSTEMS, T20_EDITION } from "@/lib/rpg/systems/catalog";
-import { createDndStarter, recommendDndStarters } from "@/lib/rpg/systems/dnd5e/starterCatalog";
+import { raceGuides } from "@/lib/rpg/systems/raceGuide";
 import {
-  createT20Starter,
+  createDndStarter,
+  dndStarterSkillChoices,
+  recommendDndStarters,
+} from "@/lib/rpg/systems/dnd5e/starterCatalog";
+import {
+  createGuidedT20Starter,
   recommendT20Starters,
 } from "@/lib/rpg/systems/tormenta20/starterCatalog";
 import { SYSTEM_IDS, type RpgSystemId, type RuleViolation } from "@/lib/rpg/systems/types";
@@ -74,24 +79,42 @@ export function AiDialog({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [localOpen, setLocalOpen] = useState(false);
+  const [starterName, setStarterName] = useState("");
+  const [raceName, setRaceName] = useState("");
+  const [alternateEquipment, setAlternateEquipment] = useState<Record<string, boolean>>({});
+  const [starterSkills, setStarterSkills] = useState<Record<string, string>>({});
   const [result, setResult] = useState<{
     character: GeneratedCharacter;
     usedFallback: boolean;
     localStarter?: boolean;
+    manualRaceTip?: string;
     violations?: RuleViolation[];
   } | null>(null);
   const [requestId, setRequestId] = useState<string | null>(null);
   const hasLocalCatalog = systemId === "dnd5e" || systemId === "tormenta20";
+  const raceGuide = hasLocalCatalog ? raceGuides[systemId] : null;
+  const selectedRace = raceGuide?.races.find((race) => race.name === raceName);
   const localCards =
     systemId === "tormenta20"
-      ? recommendT20Starters(idea).map((starter) => ({
+      ? recommendT20Starters(idea, selectedRace?.name).map((starter) => ({
           ...starter,
-          build: () => createT20Starter(starter),
+          equipmentChoice: "Começar sem armadura",
+          skillChoices: undefined,
+          build: (alternate: boolean) => createGuidedT20Starter(starter, alternate),
         }))
-      : recommendDndStarters(idea).map((starter) => ({
+      : recommendDndStarters(idea, selectedRace?.name).map((starter) => ({
           ...starter,
-          build: () => createDndStarter(starter),
+          equipmentChoice: starter.id === "human-fighter" ? "Usar a espada com as duas mãos" : "",
+          skillChoices: dndStarterSkillChoices[starter.id]?.filter(
+            (skill) => starter.race !== "Alto elfo" || skill !== "Percepção",
+          ),
+          build: (alternate: boolean, skill?: string) =>
+            createDndStarter(starter, alternate, skill),
         }));
+  const matchingCards =
+    selectedRace && systemId === "tormenta20"
+      ? localCards.filter((starter) => selectedRace.starterRaces?.includes(starter.race))
+      : localCards;
   const guide = result
     ? creationGuide(
         result.character,
@@ -136,28 +159,56 @@ export function AiDialog({
   };
 
   const previewLocalStarter = (character: GeneratedCharacter) => {
-    setResult({ character, usedFallback: true, localStarter: true });
+    const nome = starterName.trim() || character.nome;
+    setResult({ character: { ...character, nome }, usedFallback: true, localStarter: true });
+    setError(null);
+    setRequestId(null);
+  };
+
+  const previewManualRace = () => {
+    if (!selectedRace || !hasLocalCatalog) return;
+    setResult({
+      usedFallback: true,
+      manualRaceTip: selectedRace.tip,
+      character: {
+        nome: starterName.trim() || "Nome a escolher",
+        raca: selectedRace.name,
+        classe: "",
+        nivel: level,
+        vida: 1,
+        mana: 0,
+        atributos: [],
+        pericias: [],
+        itens: [],
+        habilidades: [],
+        historia: "",
+        systemId,
+        edition: systemId === "dnd5e" ? DND5E_EDITION : T20_EDITION,
+        validationStatus: "unchecked",
+      },
+    });
     setError(null);
     setRequestId(null);
   };
 
   const apply = () => {
     if (!result || !guide) return;
-    const localNotes = result.localStarter
-      ? [
-          result.character.systemId === "tormenta20"
-            ? `Rascunho local de Tormenta20 Jogo do Ano, nível 1. Defesa base: ${result.character.systemData?.["defesaBase"]}. Acrescente os efeitos do equipamento e dos poderes escolhidos.`
-            : `Rascunho local de D&D 5e (2014), nível 1. CA inicial: ${result.character.systemData?.["classeArmadura"]}. Reveja esse valor se mudar a armadura, o escudo ou as escolhas da classe.`,
-          ...(idea.trim() ? [`Sua ideia original: ${idea.trim()}`] : []),
-        ]
-      : [];
-    replaceSheet(
-      sheetFromAi(
-        result.character,
-        sheet.photo,
-        [...localNotes, creationGuideText(guide)].join("\n\n"),
-      ),
+    const localNotes = [
+      ...(result.manualRaceTip ? [`${result.character.raca}: ${result.manualRaceTip}`] : []),
+      ...((result.localStarter || result.manualRaceTip) && idea.trim()
+        ? [`Sua ideia original: ${idea.trim()}`]
+        : []),
+    ];
+    const nextSheet = sheetFromAi(
+      result.character,
+      sheet.photo,
+      [...localNotes, creationGuideText(guide)].join("\n\n"),
     );
+    if (result.manualRaceTip) {
+      const resources = nextSheet.secs.find((section) => section.type === "bar");
+      if (resources) resources.rows = [];
+    }
+    replaceSheet(nextSheet);
     setActiveId(null);
     toast.success(`${result.character.nome} entrou na aventura!`, {
       description: "Salve em Personagens para não perder.",
@@ -226,6 +277,7 @@ export function AiDialog({
                     aria-pressed={systemId === id}
                     onClick={() => {
                       setSystemId(id);
+                      setRaceName("");
                       setLevel((current) => Math.min(current, SYSTEMS[id].maxLevel));
                       setError(null);
                       setRequestId(null);
@@ -330,9 +382,63 @@ export function AiDialog({
                     <p className="text-xs text-muted-foreground">
                       {systemId === "tormenta20"
                         ? "Rascunhos de Tormenta20 Jogo do Ano no nível 1, com origem e perícias iniciais."
-                        : "Opções de combate corpo a corpo do catálogo local de D&D 5e (2014). Os rascunhos começam no nível 1."}
+                        : "Opções de combate e suporte de D&D 5e (2014). Os rascunhos começam no nível 1."}
                     </p>
-                    {localCards.map((starter) => (
+                    <label className="block space-y-1 text-sm">
+                      <span>Nome do personagem (opcional)</span>
+                      <input
+                        className="w-full rounded-lg border border-border bg-background px-3 py-2"
+                        maxLength={40}
+                        value={starterName}
+                        onChange={(event) => setStarterName(event.target.value)}
+                      />
+                    </label>
+                    {raceGuide && (
+                      <div className="space-y-2">
+                        <label className="block space-y-1 text-sm">
+                          <span>Raça do personagem</span>
+                          <select
+                            className="w-full rounded-lg border border-border bg-background px-3 py-2"
+                            value={raceName}
+                            onChange={(event) => setRaceName(event.target.value)}
+                          >
+                            <option value="">Ver rascunhos recomendados</option>
+                            {raceGuide.races.map((race) => (
+                              <option key={race.name}>{race.name}</option>
+                            ))}
+                          </select>
+                        </label>
+                        {selectedRace && (
+                          <>
+                            <p className="text-sm">{selectedRace.tip}</p>
+                            <p className="text-xs text-muted-foreground">
+                              {matchingCards.length
+                                ? "Escolha uma classe abaixo para calcular a ficha de nível 1 desta raça."
+                                : "Esta raça tem guia para preenchimento manual. Confira os atributos, traços e recursos no livro."}{" "}
+                              <a
+                                href={raceGuide.source}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="underline"
+                              >
+                                Ver regras de raça
+                              </a>
+                            </p>
+                            {!matchingCards.length && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={previewManualRace}
+                              >
+                                Começar ficha manual · {selectedRace.name}
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    )}
+                    {matchingCards.map((starter) => (
                       <div
                         key={starter.id}
                         className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm"
@@ -344,12 +450,53 @@ export function AiDialog({
                           <p className="text-xs text-primary">{starter.playStyle}</p>
                         </div>
                         <p className="text-muted-foreground">{starter.pitch}</p>
+                        {starter.skillChoices && (
+                          <label className="flex items-center gap-2">
+                            <span>Perícia da classe</span>
+                            <select
+                              className="rounded-lg border border-border bg-background p-1"
+                              value={starterSkills[starter.id] ?? starter.skillChoices[0]}
+                              onChange={(event) =>
+                                setStarterSkills({
+                                  ...starterSkills,
+                                  [starter.id]: event.target.value,
+                                })
+                              }
+                            >
+                              {starter.skillChoices.map((skill) => (
+                                <option key={skill}>{skill}</option>
+                              ))}
+                            </select>
+                          </label>
+                        )}
+                        {starter.equipmentChoice && (
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              checked={alternateEquipment[starter.id] ?? false}
+                              onChange={(event) =>
+                                setAlternateEquipment({
+                                  ...alternateEquipment,
+                                  [starter.id]: event.target.checked,
+                                })
+                              }
+                            />
+                            {starter.equipmentChoice}
+                          </label>
+                        )}
                         <Button
                           type="button"
                           size="sm"
                           variant="soft"
                           disabled={loading}
-                          onClick={() => previewLocalStarter(starter.build())}
+                          onClick={() =>
+                            previewLocalStarter(
+                              starter.build(
+                                alternateEquipment[starter.id] ?? false,
+                                starterSkills[starter.id],
+                              ),
+                            )
+                          }
                         >
                           Ver rascunho · {starter.characterClass}
                         </Button>
@@ -412,8 +559,10 @@ export function AiDialog({
                     <dd>{result.character.systemData["origem"]}</dd>
                   </div>
                   <div>
-                    <dt className="eyebrow">Defesa base</dt>
-                    <dd>{result.character.systemData["defesaBase"]}</dd>
+                    <dt className="eyebrow">{result.localStarter ? "Defesa" : "Defesa base"}</dt>
+                    <dd>
+                      {result.character.systemData[result.localStarter ? "defesa" : "defesaBase"]}
+                    </dd>
                   </div>
                   <div>
                     <dt className="eyebrow">PV</dt>
@@ -478,6 +627,16 @@ export function AiDialog({
                   </h3>
                   <p className="mt-1 text-muted-foreground">{guide.summary}</p>
                 </div>
+                {guide.calculations.length > 0 && (
+                  <div>
+                    <h4 className="text-xs font-semibold">Como a ficha foi calculada</h4>
+                    <ul className="mt-1 list-disc space-y-1 pl-5 text-muted-foreground">
+                      {guide.calculations.map((line) => (
+                        <li key={line}>{line}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {guide.tips.length > 0 && (
                   <div>
                     <h4 className="text-xs font-semibold text-primary">Sugestões da IA</h4>

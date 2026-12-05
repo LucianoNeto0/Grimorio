@@ -38,6 +38,9 @@ export function sheetFromAi(c: GeneratedCharacter, photo?: string, guide?: strin
   const t20 = c.systemId === "tormenta20";
   const origem = c.systemData?.["origem"];
   const defesaBase = c.systemData?.["defesaBase"];
+  const defense = c.systemData?.["defesa"];
+  const armorClass = c.systemData?.["classeArmadura"];
+  const background = c.systemData?.["antecedente"];
 
   // Any detail the AI squeezed into the header becomes its own ability card.
   const overflow: FeatRow[] = [];
@@ -72,6 +75,15 @@ export function sheetFromAi(c: GeneratedCharacter, photo?: string, guide?: strin
         : []),
       ...(t20 && typeof defesaBase === "number"
         ? [{ id: uid(), l: "Defesa base", v: String(defesaBase) }]
+        : []),
+      ...(t20 && typeof defense === "number"
+        ? [{ id: uid(), l: "Defesa", v: String(defense) }]
+        : []),
+      ...(c.systemId === "dnd5e" && typeof armorClass === "number"
+        ? [{ id: uid(), l: "Classe de Armadura", v: String(armorClass) }]
+        : []),
+      ...(c.systemId === "dnd5e" && typeof background === "string"
+        ? [{ id: uid(), l: "Antecedente", v: head(background, 40, "Antecedente") }]
         : []),
     ],
     secs: [

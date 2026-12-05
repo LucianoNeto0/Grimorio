@@ -30,8 +30,8 @@ export const tormenta20Profile: RpgSystemProfile = {
     creationSteps: [
       "Use valores de atributo diretamente, inclusive negativos ou zero. Compre os valores-base com 10 pontos: −1 devolve 1 ponto, e 0, 1, 2, 3, 4 custam 0, 1, 2, 4, 7.",
       "Em atributosBase, use seis inteiros separados por vírgula, na ordem FOR, DES, CON, INT, SAB, CAR, antes de aplicar raça. Humanos recebem +1 em três distintos. Anões recebem DES −1, CON +2, SAB +1.",
-      "Registre origem e defesaBase (10 + DES, antes de equipamento ou poderes). Nas perícias, liste somente escolhas treinadas e use atributo-chave + 2 para o bônus básico de nível 1.",
-      "Para este piloto, calcule PV e PM basais de humanos ou anões: guerreiro 20 + CON e 3 PM, bárbaro 24 + CON e 3 PM, ladino 12 + CON e 4 PM. Some 3 PV se for anão. Preserve escolhas expressas fora desse recorte e indique revisão.",
+      "Registre origem e defesaBase (10 + DES, com o bônus racial de +1 para minotauro, antes de equipamento ou poderes). Nas perícias, liste somente escolhas treinadas e use atributo-chave + 2 para o bônus básico de nível 1.",
+      "Para este piloto, calcule PV e PM basais de humanos, anões e minotauros: guerreiro 20 + CON e 3 PM, bárbaro 24 + CON e 3 PM, ladino 12 + CON e 4 PM. Some 3 PV se for anão. Minotauros ajustam FOR +2, CON +1 e SAB −1. Preserve escolhas expressas fora desse recorte e indique revisão.",
     ],
     dice: "Para testes, use d20 + valor do atributo ou bônus da perícia aplicável.",
     resources: ["Pontos de Vida (PV)", "Pontos de Mana (PM)"],
