@@ -20,7 +20,7 @@ async function checkDocument() {
   const nonce = csp.match(/'nonce-([^']+)'/)?.[1];
   assert.ok(nonce);
   const html = await reply.text();
-  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/g)].filter(
+  const inlineScripts = [...html.matchAll(/<script\b([^>]*)>/gi)].filter(
     ([, attrs]) => !/\ssrc=/.test(attrs),
   );
   assert.ok(inlineScripts.length > 0, "SSR hydration scripts were not detected");
