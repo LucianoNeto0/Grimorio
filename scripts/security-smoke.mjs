@@ -30,13 +30,24 @@ async function checkDocument() {
 }
 assert.notEqual(await checkDocument(), await checkDocument(), "CSP nonce must vary per response");
 
-const resolver = (await readdir(dirname(entry))).find((name) =>
-  name.includes("tanstack-start-server-fn-resolver"),
-);
-assert.ok(resolver);
-const manifest = await readFile(resolve(dirname(entry), resolver), "utf8");
-const rpcId = manifest.match(/"([a-f0-9]+)":\s*\{\s*functionName: "generateCharacter_/m)?.[1];
-assert.ok(rpcId);
+async function listBundleFiles(directory) {
+  const files = [];
+  for (const item of await readdir(directory, { withFileTypes: true })) {
+    if (item.name === "node_modules") continue;
+    const path = resolve(directory, item.name);
+    if (item.isDirectory()) files.push(...(await listBundleFiles(path)));
+    else if (item.isFile() && item.name.endsWith(".mjs")) files.push(path);
+  }
+  return files;
+}
+
+let rpcId;
+for (const file of await listBundleFiles(dirname(entry))) {
+  const manifest = await readFile(file, "utf8");
+  rpcId = manifest.match(/"([a-f0-9]+)":\s*\{\s*functionName: "generateCharacter_/m)?.[1];
+  if (rpcId) break;
+}
+assert.ok(rpcId, "compiled server function manifest entry was not detected");
 process.env.AI_GENERATION_ENABLED = "false";
 const rpc = await app.fetch(
   new Request(`${origin}/_serverFn/${rpcId}`, {
