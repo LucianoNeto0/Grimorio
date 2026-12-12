@@ -1,4 +1,4 @@
-﻿import { createServerFn } from "@tanstack/react-start";
+import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 
 const InputSchema = z.object({
@@ -47,97 +47,6 @@ export type GenerateResult =
   { ok: true; character: GeneratedCharacter } | { ok: false; message: string };
 
 type ProviderResult = { ok: true; text: string } | { ok: false; message: string };
-type JsonSchema = Record<string, unknown>;
-
-const stringField = (description: string) => ({ type: "STRING", description }) as const;
-const namedNumber = (description: string) =>
-  ({
-    type: "OBJECT",
-    properties: { nome: stringField(description), valor: { type: "NUMBER" } },
-    required: ["nome", "valor"],
-    propertyOrdering: ["nome", "valor"],
-  }) as const;
-
-const characterSchema = {
-  type: "OBJECT",
-  properties: {
-    nome: stringField("Nome do personagem, até 4 palavras."),
-    raca: stringField("Raça ou ancestralidade, de 1 a 3 palavras."),
-    classe: stringField("Classe e subclasse, até 4 palavras."),
-    nivel: { type: "INTEGER" },
-    vida: { type: "NUMBER" },
-    mana: { type: "NUMBER", description: "Use zero se o sistema não tiver mana." },
-    atributos: {
-      type: "ARRAY",
-      minItems: 1,
-      maxItems: 12,
-      items: namedNumber("Sigla ou nome curto do atributo."),
-    },
-    pericias: {
-      type: "ARRAY",
-      maxItems: 12,
-      items: namedNumber("Nome curto da perícia, sem bônus."),
-    },
-    habilidades: {
-      type: "ARRAY",
-      maxItems: 12,
-      items: {
-        type: "OBJECT",
-        properties: {
-          nome: stringField("Nome curto da habilidade."),
-          origem: { type: "STRING", enum: ["Raça", "Classe", "Nível", "Antecedente", "Outro"] },
-          descricao: stringField("Efeito da habilidade em até duas frases curtas."),
-        },
-        required: ["nome", "origem", "descricao"],
-        propertyOrdering: ["nome", "origem", "descricao"],
-      },
-    },
-    itens: {
-      type: "ARRAY",
-      maxItems: 12,
-      items: {
-        type: "OBJECT",
-        properties: {
-          nome: stringField("Nome curto do item, sem bônus nem descrição."),
-          quantidade: { type: "INTEGER" },
-          bonus: stringField("Bônus de ataque ou CA; vazio se não houver."),
-          dano: stringField("Dano da arma; vazio se não for arma."),
-          descricao: stringField("Descrição curta; vazio se for óbvio."),
-        },
-        required: ["nome", "quantidade", "bonus", "dano", "descricao"],
-        propertyOrdering: ["nome", "quantidade", "bonus", "dano", "descricao"],
-      },
-    },
-    historia: { type: "STRING", description: "História em dois ou três parágrafos curtos." },
-  },
-  required: [
-    "nome",
-    "raca",
-    "classe",
-    "nivel",
-    "vida",
-    "mana",
-    "atributos",
-    "pericias",
-    "habilidades",
-    "itens",
-    "historia",
-  ],
-  propertyOrdering: [
-    "nome",
-    "raca",
-    "classe",
-    "nivel",
-    "vida",
-    "mana",
-    "atributos",
-    "pericias",
-    "habilidades",
-    "itens",
-    "historia",
-  ],
-} as const satisfies JsonSchema;
-
 const systemInstruction =
   "Você é um mestre de RPG experiente. Gere uma ficha jogável em português do Brasil para o sistema e nível informados. " +
   "Retorne somente um objeto JSON válido neste formato: {nome:string,raca:string,classe:string,nivel:number,vida:number,mana:number, " +
@@ -235,61 +144,15 @@ async function requestModels(
   return { ok: false, message: lastMessage };
 }
 
-const callGemini = (apiKey: string, models: string[], prompt: string) =>
-  requestModels(
-    "Gemini",
-    models,
-    (model) =>
-      fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemInstruction }] },
-            contents: [{ role: "user", parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseMimeType: "application/json",
-              responseSchema: characterSchema,
-              thinkingConfig: { thinkingLevel: "LOW" },
-              maxOutputTokens: 4096,
-            },
-          }),
-          signal: AbortSignal.timeout(30_000),
-        },
-      ),
-    (payload) => {
-      if (
-        !payload ||
-        typeof payload !== "object" ||
-        !("candidates" in payload) ||
-        !Array.isArray(payload.candidates)
-      ) {
-        return undefined;
-      }
-      const candidate = payload.candidates[0];
-      if (
-        !candidate ||
-        typeof candidate !== "object" ||
-        !("content" in candidate) ||
-        !candidate.content
-      )
-        return undefined;
-      const content = candidate.content;
-      if (typeof content !== "object" || !("parts" in content) || !Array.isArray(content.parts))
-        return undefined;
-      return getText(content.parts);
-    },
-  );
-
 const callCompatible = (
   baseUrl: string,
   apiKey: string,
   models: string[],
   prompt: string,
+  provider: "Groq" | "NVIDIA",
 ): Promise<ProviderResult> =>
   requestModels(
-    "API reserva",
+    provider,
     models,
     (model) =>
       fetch(`${baseUrl}/chat/completions`, {
@@ -301,8 +164,9 @@ const callCompatible = (
             { role: "system", content: systemInstruction },
             { role: "user", content: prompt },
           ],
-          response_format: { type: "json_object" },
-          max_completion_tokens: 4096,
+          ...(provider === "NVIDIA"
+            ? { max_tokens: 4096 }
+            : { response_format: { type: "json_object" }, max_completion_tokens: 4096 }),
         }),
         signal: AbortSignal.timeout(30_000),
       }),
@@ -343,22 +207,22 @@ export const generateCharacter = createServerFn({ method: "POST" })
     const ideaPrompt = `Sistema: ${data.system}\nNível: ${data.level}\nIdeia do jogador: ${data.idea}\n\nCrie a ficha completa.`;
     const attempts: Array<() => Promise<ProviderResult>> = [];
 
-    const geminiKey = process.env["GEMINI_API_KEY"]?.trim();
-    if (geminiKey) {
-      const models = list(process.env["GEMINI_MODELS"], [
-        "gemini-3.8-flash",
-        "gemini-3.5-flash-lite",
-      ]);
-      attempts.push(() => callGemini(geminiKey, models, ideaPrompt));
+    const groqKey = process.env["GROQ_API_KEY"]?.trim();
+    if (groqKey) {
+      const model = process.env["GROQ_MODEL"]?.trim() || "llama-3.3-70b-versatile";
+      attempts.push(() =>
+        callCompatible("https://api.groq.com/openai/v1", groqKey, [model], ideaPrompt, "Groq"),
+      );
     }
 
-    const baseUrl = (process.env["AI_BASE_URL"] || "").trim().replace(/\/$/, "");
-    const backupKey = process.env["AI_API_KEY"]?.trim();
-    if (baseUrl && backupKey) {
-      const models = list(process.env["AI_MODELS"], []);
-      if (models.length)
-        attempts.push(() => callCompatible(baseUrl, backupKey, models, ideaPrompt));
-      else console.error("AI backup is missing AI_MODELS configuration");
+    const nvidiaKey = process.env["NVIDIA_API_KEY"]?.trim() || process.env["NGC_API_KEY"]?.trim();
+    if (nvidiaKey) {
+      const models = list(process.env["NVIDIA_MODELS"], [
+        "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      ]);
+      attempts.push(() =>
+        callCompatible("https://integrate.api.nvidia.com/v1", nvidiaKey, models, ideaPrompt, "NVIDIA"),
+      );
     }
 
     if (attempts.length === 0) {
