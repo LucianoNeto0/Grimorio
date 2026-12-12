@@ -259,7 +259,8 @@ describe("AI resilience utilities", () => {
     const input = { idea: "Uma arqueira errante", system: "Sistema próprio", level: 4 };
     vi.stubEnv("GROQ_API_KEY", "");
     vi.stubEnv("GEMINI_API_KEY", "unused-test-key");
-    vi.stubEnv("NVIDIA_API_KEY", "unused-test-key");
+    vi.stubEnv("NVIDIA_API_KEY", "");
+    vi.stubEnv("NGC_API_KEY", "");
     vi.stubEnv("OPENROUTER_API_KEY", "unused-test-key");
     vi.stubEnv("AI_PROVIDER_ORDER", "groq,gemini,nvidia,openrouter,template");
     const fetch = vi.fn();
@@ -270,6 +271,30 @@ describe("AI resilience utilities", () => {
     if (!result.ok) {
       expect(result.message).toContain("não está configurada");
     }
+  });
+
+  it("uses NVIDIA after Groq is rate limited within the two-call budget", async () => {
+    vi.stubEnv("GROQ_API_KEY", "test-groq");
+    vi.stubEnv("GROQ_MODEL", "primary");
+    vi.stubEnv("NVIDIA_API_KEY", "test-nvidia");
+    vi.stubEnv("NVIDIA_MODELS", "backup");
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(new Response("", { status: 429 }))
+      .mockResolvedValueOnce(
+        Response.json({ choices: [{ message: { content: JSON.stringify(validCharacter) } }] }),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const result = await generateWithGroq(
+      { idea: "Uma exploradora", system: "Genérico", level: 1 },
+      "fallback",
+    );
+    expect(result.ok).toBe(true);
+    expect(fetch.mock.calls.map(([url]) => new URL(url).hostname)).toEqual([
+      "api.groq.com",
+      "integrate.api.nvidia.com",
+    ]);
+    expect(JSON.parse(fetch.mock.calls[1][1].body).model).toBe("backup");
   });
 
   it("retries a transient Groq failure once and validates its JSON response", async () => {

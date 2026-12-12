@@ -5,6 +5,7 @@ import { computeBackoffMs, sleepWithSignal } from "./retry";
 import { logAiEvent } from "./telemetry";
 import type { LlmProvider } from "./provider";
 import type { GeneratedCharacter, GenerateResult } from "./types";
+import { createNvidiaProvider } from "./providers/nvidia";
 import { createGroqProvider } from "./providers/groq";
 import { buildSystemPrompt, correctionFeedback } from "../systems/prompt";
 import { resolveGeneration, type GenerationInput } from "../systems/registry";
@@ -47,7 +48,10 @@ async function runProvider(
       : 1;
   const baseMs = positiveInt(process.env["AI_BACKOFF_BASE_MS"], 1000);
   const maxBackoffMs = positiveInt(process.env["AI_BACKOFF_MAX_MS"], 4000);
-  const providerTimeoutMs = positiveInt(process.env["AI_PROVIDER_TIMEOUT_MS"], 8000);
+  const providerTimeoutMs = positiveInt(
+    process.env["AI_PROVIDER_TIMEOUT_MS"],
+    provider.name === "nvidia" ? 25_000 : 8000,
+  );
 
   for (let attempt = 0; attempt <= retries && budget.remaining > 0; attempt++) {
     const remaining = deadlineAt - Date.now();
@@ -178,7 +182,14 @@ export async function generateWithGroq(
 
   const key = process.env["GROQ_API_KEY"]?.trim();
   const model = process.env["GROQ_MODEL"]?.trim();
-  if (!key || !model) {
+  const nvidiaKey = process.env["NVIDIA_API_KEY"]?.trim() || process.env["NGC_API_KEY"]?.trim();
+  const nvidiaModel =
+    process.env["NVIDIA_MODELS"]?.split(",")[0]?.trim() ||
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
+  const providers: LlmProvider[] = [];
+  if (key && model) providers.push(createGroqProvider(key, model, selection.profile));
+  if (nvidiaKey) providers.push(createNvidiaProvider(nvidiaKey, nvidiaModel));
+  if (!providers.length) {
     return {
       ok: false,
       category: "configuration",
@@ -190,10 +201,28 @@ export async function generateWithGroq(
 
   const deadlineAt =
     Date.now() + Math.min(25_000, positiveInt(process.env["AI_REQUEST_DEADLINE_MS"], 25_000));
-  const budget = { remaining: 2, signal: requestSignal };
-  const { id, profile, validationMode } = selection;
-  const provider = createGroqProvider(key, model, profile);
   const prompt = buildSystemPrompt(input, selection);
+  let result: GenerateResult;
+  for (const provider of providers) {
+    result = await generateWithProvider(provider, input, selection, requestId, prompt, deadlineAt, {
+      remaining: providers.length === 1 ? 2 : 1,
+      signal: requestSignal,
+    });
+    if (result.ok || requestSignal?.aborted || Date.now() >= deadlineAt) return result;
+  }
+  return result!;
+}
+
+async function generateWithProvider(
+  provider: LlmProvider,
+  input: GenerationInput,
+  selection: NonNullable<ReturnType<typeof resolveGeneration>>,
+  requestId: string,
+  prompt: string,
+  deadlineAt: number,
+  budget: { remaining: number; signal: AbortSignal | undefined },
+): Promise<GenerateResult> {
+  const { id, profile, validationMode } = selection;
   const first = await runProvider(provider, prompt, requestId, deadlineAt, budget);
   if (!first || typeof first === "string") {
     return {
@@ -201,8 +230,8 @@ export async function generateWithGroq(
       category: first ?? "provider_unavailable",
       message:
         first === "provider_rate_limit"
-          ? "A Groq atingiu o limite de uso. Você pode tentar novamente mais tarde."
-          : "A Groq não conseguiu gerar uma ficha completa agora.",
+          ? "A IA atingiu o limite de uso. Você pode tentar novamente mais tarde."
+          : "A IA não conseguiu gerar uma ficha completa agora.",
       requestId,
       retryable: true,
     };
@@ -264,7 +293,7 @@ export async function generateWithGroq(
           retryable: true,
           message:
             corrected === "provider_rate_limit"
-              ? "A Groq atingiu o limite de uso enquanto corrigia a ficha. Você pode escolher uma opção local ou tentar mais tarde."
+              ? "A IA atingiu o limite de uso enquanto corrigia a ficha. Você pode escolher uma opção local ou tentar mais tarde."
               : "Não foi possível obter uma ficha compatível com as regras do sistema. Revise a ideia ou escolha uma opção inicial.",
         };
       }
