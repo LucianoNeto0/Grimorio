@@ -294,7 +294,7 @@ describe("AI resilience utilities", () => {
       "api.groq.com",
       "integrate.api.nvidia.com",
     ]);
-    expect(JSON.parse(fetch.mock.calls[1][1].body).model).toBe("backup");
+    expect(JSON.parse(fetch.mock.calls[1]?.[1]?.body ?? "{}").model).toBe("backup");
   });
 
   it("retries a transient Groq failure once and validates its JSON response", async () => {
