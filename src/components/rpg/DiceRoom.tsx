@@ -47,7 +47,11 @@ async function profile(cards: Card[]): Promise<Profile> {
   }
   return { characters, avatar: "" };
 }
-export default function DiceRoom() {
+export default function DiceRoom({
+  onJoinedChange,
+}: {
+  onJoinedChange?: (joined: boolean) => void;
+}) {
   const { sheet, activePreset, presets, ready } = useRpg();
   const [open, setOpen] = useState(false);
   const [joining, setJoining] = useState(false);
@@ -86,6 +90,9 @@ export default function DiceRoom() {
   useEffect(() => {
     if (ready) setIds([activePreset?.id ?? "current"]);
   }, [ready, activePreset?.id]);
+  useEffect(() => {
+    onJoinedChange?.(!!joined);
+  }, [joined, onJoinedChange]);
   async function enter() {
     setBusy(true);
     const person = { nickname, password, profile: await profile(getHand(cards, ids)) };
@@ -433,7 +440,7 @@ function Table({
   };
   return (
     <div className="fixed inset-0 z-40 bg-background text-foreground">
-      <div className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 overflow-y-auto px-2 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
+      <div className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 overflow-y-auto overscroll-none px-2 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
         <div className="panel flex shrink-0 items-center gap-1.5 px-2 py-1.5">
           <Button
             size="sm"
