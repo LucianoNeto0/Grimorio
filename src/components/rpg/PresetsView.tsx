@@ -92,7 +92,7 @@ export function PresetsView() {
         <section className="panel relative flex flex-wrap items-center gap-3 overflow-hidden border-primary p-4 shadow-[var(--shadow-glow)]">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-arcane-soft blur-2xl"
+            className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-primary-soft blur-2xl"
           />
           <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-primary bg-primary-soft text-primary">
             {isLocalRasterImage(activePreset.data.photo) ? (

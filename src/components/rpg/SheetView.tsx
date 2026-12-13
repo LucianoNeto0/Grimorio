@@ -192,7 +192,7 @@ function IdentityFields() {
 
   return (
     <section className="panel relative overflow-hidden p-4 ring-1 ring-primary/20 sm:p-5">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-arcane-soft blur-2xl" />
+      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-primary-soft blur-2xl" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"

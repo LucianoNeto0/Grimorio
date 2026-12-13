@@ -13,7 +13,7 @@ export function Portrait() {
     <div className="relative shrink-0">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -inset-3 rounded-[1.5rem] bg-arcane-soft blur-xl"
+        className="pointer-events-none absolute -inset-3 rounded-[1.5rem] bg-primary-soft blur-xl"
       />
       <button
         type="button"

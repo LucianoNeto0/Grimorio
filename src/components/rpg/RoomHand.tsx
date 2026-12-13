@@ -105,7 +105,7 @@ export function Hand({
             >
               <span
                 className={
-                  "relative block overflow-hidden bg-arcane-soft " + (single ? "h-28" : "h-24")
+                  "relative block overflow-hidden bg-primary-soft " + (single ? "h-28" : "h-24")
                 }
               >
                 {photo ? (

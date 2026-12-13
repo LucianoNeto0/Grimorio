@@ -207,7 +207,7 @@ export function DiceView() {
             >
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -top-10 left-1/2 size-40 -translate-x-1/2 rounded-full bg-arcane-soft blur-2xl"
+                className="pointer-events-none absolute -top-10 left-1/2 size-40 -translate-x-1/2 rounded-full bg-primary-soft blur-2xl"
               />
               <span
                 className={cn(
