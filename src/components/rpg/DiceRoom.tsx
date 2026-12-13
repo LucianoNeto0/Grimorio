@@ -612,9 +612,9 @@ function Table({
                           key={i}
                           title={discarded ? "Dado descartado" : "Dado que contou"}
                           className={
-                            "numeral grid size-8 place-items-center rounded-lg border text-sm " +
+                            "numeral grid size-9 place-items-center rounded-lg border text-base font-semibold " +
                             (discarded
-                              ? "border-border text-muted-foreground line-through opacity-50"
+                              ? "border-border text-muted-foreground line-through decoration-2 opacity-70"
                               : "border-primary/70 bg-primary-soft text-primary")
                           }
                         >
