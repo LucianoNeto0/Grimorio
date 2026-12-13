@@ -5,6 +5,7 @@ export const KEYS = {
   theme: "rpg.theme",
   themes: "rpg.themes",
   onboarding: "rpg.onboarding.v1",
+  barGloss: "rpg.barGloss",
 } as const;
 
 export function load<T>(key: string, fallback: T): T {

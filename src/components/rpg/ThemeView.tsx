@@ -22,7 +22,7 @@ const COLOR_FIELDS: { key: "tx" | "card" | "ac" | "bg"; label: string }[] = [
 ];
 
 export function ThemeView() {
-  const { ready, theme, setTheme, patchTheme, themes, setThemes } = useRpg();
+  const { ready, theme, setTheme, patchTheme, themes, setThemes, barGloss, setBarGloss } = useRpg();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
 
@@ -140,6 +140,41 @@ export function ThemeView() {
             </p>
           </div>
         )}
+      </section>
+
+      <section className="panel p-4 sm:p-5">
+        <div className="mb-2 flex justify-between text-sm">
+          <h2 className="section-title">Brilho das barras</h2>
+          <span className="tabular-nums text-muted-foreground">{barGloss}%</span>
+        </div>
+        <p className="mb-3 text-sm text-muted-foreground">
+          O efeito de líquido brilhoso das barras de Vida, Mana e das que você criar. Arraste para
+          deixar mais forte, mais discreto ou tirar de vez.
+        </p>
+        <div
+          aria-hidden="true"
+          className="mb-4 h-5 overflow-hidden rounded-full bg-muted shadow-inner ring-1 ring-border"
+        >
+          <div
+            className="bar-gloss h-full w-3/4 rounded-full"
+            style={{
+              background:
+                "linear-gradient(90deg, var(--life), color-mix(in oklab, var(--life) 70%, var(--card)))",
+            }}
+          />
+        </div>
+        <Slider
+          min={0}
+          max={100}
+          step={1}
+          value={[barGloss]}
+          onValueChange={(v) => setBarGloss(v[0] ?? 60)}
+          aria-label="Brilho das barras"
+        />
+        <div className="mt-2 flex justify-between text-xs text-muted-foreground">
+          <span>Sem brilho</span>
+          <span>Brilho forte</span>
+        </div>
       </section>
 
       <section className="panel p-4 sm:p-5">

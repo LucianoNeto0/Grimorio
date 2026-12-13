@@ -28,6 +28,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
   const [activeId, setActiveIdState] = useState<string | null>(null);
   const [theme, setThemeState] = useState<ThemeSettings | null>(null);
   const [themes, setThemesState] = useState<SavedTheme[]>([]);
+  const [barGloss, setBarGlossState] = useState(60);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const sheetRef = useRef(sheet);
   const presetsRef = useRef(presets);
@@ -46,6 +47,11 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     setThemeState(t);
     applyTheme(t);
     setThemesState(load<SavedTheme[]>(KEYS.themes, []));
+    const gloss = load<number>(KEYS.barGloss, 60);
+    const safeGloss =
+      typeof gloss === "number" && Number.isFinite(gloss) ? Math.max(0, Math.min(100, gloss)) : 60;
+    setBarGlossState(safeGloss);
+    document.documentElement.style.setProperty("--bar-gloss", String(safeGloss / 100));
     setReady(true);
   }, []);
 
@@ -109,6 +115,13 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setBarGloss = useCallback((v: number) => {
+    const safe = Math.max(0, Math.min(100, Math.round(v)));
+    setBarGlossState(safe);
+    document.documentElement.style.setProperty("--bar-gloss", String(safe / 100));
+    save(KEYS.barGloss, safe);
+  }, []);
+
   const setThemes = useCallback((t: SavedTheme[]) => {
     setThemesState(t);
     if (!save(KEYS.themes, t)) warnFull();
@@ -160,6 +173,8 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       patchTheme,
       themes,
       setThemes,
+      barGloss,
+      setBarGloss,
       history,
       pushRoll,
       clearHistory: () => setHistory([]),
@@ -182,6 +197,8 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       patchTheme,
       themes,
       setThemes,
+      barGloss,
+      setBarGloss,
       history,
       pushRoll,
     ],
