@@ -1,4 +1,18 @@
-import { ArrowDown, ArrowUp, Dices, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import {
+  AlignLeft,
+  ArrowDown,
+  ArrowUp,
+  Backpack,
+  BarChart3,
+  Dices,
+  Hash,
+  Minus,
+  Pencil,
+  Plus,
+  ScrollText,
+  Trash2,
+  X,
+} from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -21,6 +35,27 @@ import { DiePicker } from "./DiePicker";
 
 type Props = { section: Section; index: number };
 type SectionChange = (change: (section: Section) => void) => void;
+
+/** Estado vazio de seção: ícone, frase curta e o caminho para preencher. */
+function EmptySection({
+  icon: Icon,
+  title,
+  hint,
+}: {
+  icon: typeof Hash;
+  title: string;
+  hint: string;
+}) {
+  return (
+    <div className="empty-state">
+      <span className="empty-icon">
+        <Icon className="size-5" />
+      </span>
+      <p className="font-display text-base font-semibold text-foreground">{title}</p>
+      <p className="max-w-xs text-sm">{hint}</p>
+    </div>
+  );
+}
 
 /** Finds the live section inside a draft by id. */
 const sectionIndex = (sections: Section[], id: string) => sections.findIndex((s) => s.id === id);
@@ -154,10 +189,14 @@ export function SectionCard({ section, index }: Props) {
         </div>
       ) : (
         <div className="mb-4 flex items-center justify-between gap-2">
-          <h2 className="section-title">{section.t}</h2>
+          <h2 className="section-title flex items-center gap-2.5">
+            <span aria-hidden="true" className="h-5 w-1 rounded-full bg-primary" />
+            {section.t}
+          </h2>
           <Button
             size="icon-sm"
             variant="ghost"
+            className="text-muted-foreground hover:bg-primary-soft hover:text-primary"
             aria-label={`Editar seção ${section.t}`}
             title={`Editar seção ${section.t}`}
             data-tour={index === 0 ? "section-edit" : undefined}
@@ -172,19 +211,26 @@ export function SectionCard({ section, index }: Props) {
       {shown.type === "num" && <NumSection section={shown} edit={editing} change={change} />}
       {shown.type === "list" && <ListSection section={shown} edit={editing} change={change} />}
       {shown.type === "feat" && <FeatSection section={shown} edit={editing} change={change} />}
-      {shown.type === "text" && (
-        <Textarea
-          value={shown.text}
-          readOnly={!editing}
-          placeholder="Escreva aqui…"
-          className="min-h-32 resize-y rounded-xl bg-background/40 text-[15px] leading-relaxed read-only:border-transparent read-only:px-0 read-only:py-0"
-          onChange={(e) =>
-            change((s) => {
-              if (s.type === "text") s.text = e.target.value;
-            })
-          }
-        />
-      )}
+      {shown.type === "text" &&
+        (shown.text.trim() || editing ? (
+          <Textarea
+            value={shown.text}
+            readOnly={!editing}
+            placeholder="Escreva aqui…"
+            className="min-h-32 resize-y rounded-2xl border-border bg-background/40 p-4 text-[15px] leading-relaxed shadow-inner read-only:border-border"
+            onChange={(e) =>
+              change((s) => {
+                if (s.type === "text") s.text = e.target.value;
+              })
+            }
+          />
+        ) : (
+          <EmptySection
+            icon={AlignLeft}
+            title="Página em branco"
+            hint="Toque no lápis desta seção para escrever a história, as anotações ou o que a mesa precisar lembrar."
+          />
+        ))}
 
       <Dialog open={confirm !== null} onOpenChange={(open) => !open && setConfirm(null)}>
         <DialogContent>
@@ -232,6 +278,13 @@ function BarSection({
 
   return (
     <div className="space-y-5">
+      {section.rows.length === 0 && !edit && (
+        <EmptySection
+          icon={BarChart3}
+          title="Nenhuma barra por aqui"
+          hint="Vida, mana, fôlego, o que o seu sistema pedir. Toque no lápis para criar a primeira."
+        />
+      )}
       {section.rows.map((r) => {
         const pct = Math.max(0, Math.min(100, (r.v / (r.max || 1)) * 100));
         const step = Math.max(1, parseInt(amount[r.id] ?? "1") || 1);
@@ -280,15 +333,15 @@ function BarSection({
                 </Button>
               </div>
             ) : (
-              <div className="mb-1.5 flex items-baseline justify-between">
+              <div className="mb-2 flex items-baseline justify-between">
                 <span className="font-semibold">{r.l}</span>
-                <span className="numeral text-xl">
+                <span className="numeral text-2xl">
                   {r.v}
                   <span className="text-sm font-medium text-muted-foreground"> / {r.max}</span>
                 </span>
               </div>
             )}
-            <div className="h-4 overflow-hidden rounded-full bg-muted ring-1 ring-border">
+            <div className="h-5 overflow-hidden rounded-full bg-muted shadow-inner ring-1 ring-border">
               <div
                 className="h-full rounded-full transition-[width] duration-300 ease-out"
                 style={{
@@ -403,7 +456,7 @@ function NumSection({
         {section.rows.map((r) => (
           <div
             key={r.id}
-            className="group relative flex flex-col items-center rounded-xl border border-border bg-surface-high px-2 pb-2 pt-2.5"
+            className="group relative flex flex-col items-center rounded-2xl border border-border bg-surface-high px-2 pb-2.5 pt-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50"
           >
             <span className="eyebrow">{r.l}</span>
             <input
@@ -420,10 +473,10 @@ function NumSection({
               type="button"
               onClick={() => roll(r)}
               disabled={modifier(r) === null}
-              className="mt-1 flex items-center gap-1 rounded-full border border-primary/40 bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary-bright transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+              className="mt-1.5 flex min-h-8 items-center gap-1 rounded-full border border-primary/40 bg-primary-soft px-3 py-1 text-xs font-bold text-primary-bright transition-all hover:bg-primary hover:text-primary-foreground active:scale-95 disabled:opacity-50"
               aria-label={`Rolar d${r.die ?? 20} para ${r.l}`}
             >
-              <Dices className="size-3" /> d{r.die ?? 20}
+              <Dices className="size-3.5" /> d{r.die ?? 20}
             </button>
           </div>
         ))}
@@ -432,6 +485,13 @@ function NumSection({
 
   return (
     <div className="divide-y divide-border">
+      {section.rows.length === 0 && !edit && (
+        <EmptySection
+          icon={Hash}
+          title="Nenhum número ainda"
+          hint="Atributos, perícias e bônus moram aqui. Toque no lápis para adicionar o primeiro."
+        />
+      )}
       {edit && (
         <div className="flex items-center justify-between gap-3 pb-3">
           <div className="min-w-0">
@@ -579,14 +639,21 @@ function ListSection({
 
   return (
     <div>
-      {section.rows.length === 0 && (
-        <p className="mb-3 text-sm text-muted-foreground">Nada aqui ainda.</p>
+      {section.rows.length === 0 && !edit && (
+        <EmptySection
+          icon={Backpack}
+          title="Mochila vazia"
+          hint="Arma, poção, chave da cripta, tudo que o personagem carrega entra aqui pelo lápis da seção."
+        />
       )}
-      <ul className="divide-y divide-border">
+      <ul className="space-y-2.5">
         {section.rows.map((r) => {
           const tags = (r.tags ?? []).map((t) => t.trim()).filter(Boolean);
           return (
-            <li key={r.id} className="flex items-start gap-2 py-2">
+            <li
+              key={r.id}
+              className="flex items-start gap-2 rounded-2xl border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
+            >
               <div className="min-w-0 flex-1">
                 {edit ? (
                   <input
@@ -704,12 +771,19 @@ function FeatSection({
 
   return (
     <div className="space-y-2.5">
-      {section.rows.length === 0 && (
-        <p className="text-sm text-muted-foreground">Nenhuma habilidade ainda.</p>
+      {section.rows.length === 0 && !edit && (
+        <EmptySection
+          icon={ScrollText}
+          title="Nenhuma habilidade ainda"
+          hint="Fúria, magia, talento de raça. Toque no lápis para registrar o que o personagem sabe fazer."
+        />
       )}
       <div className="grid gap-2.5 sm:grid-cols-2">
         {section.rows.map((r) => (
-          <div key={r.id} className="rounded-xl border border-border bg-surface-high p-3">
+          <div
+            key={r.id}
+            className="rounded-2xl border border-border bg-surface-high p-3.5 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
+          >
             <div className="flex items-center gap-2">
               {edit ? (
                 <input

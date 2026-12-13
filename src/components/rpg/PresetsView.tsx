@@ -1,5 +1,5 @@
 import { useNavigate } from "@tanstack/react-router";
-import { FilePlus2, Save, Trash2, UserRound } from "lucide-react";
+import { Download, FilePlus2, Save, Trash2, Upload, UserRound } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -89,15 +89,26 @@ export function PresetsView() {
       />
 
       {activePreset && (
-        <section className="panel flex flex-wrap items-center gap-3 border-primary p-4 shadow-[var(--shadow-glow)]">
-          <div className="min-w-0 flex-1">
+        <section className="panel relative flex flex-wrap items-center gap-3 overflow-hidden border-primary p-4 shadow-[var(--shadow-glow)]">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-arcane-soft blur-2xl"
+          />
+          <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-primary bg-primary-soft text-primary">
+            {isLocalRasterImage(activePreset.data.photo) ? (
+              <img src={activePreset.data.photo} alt="" className="size-full object-cover" />
+            ) : (
+              <UserRound className="size-6" />
+            )}
+          </span>
+          <div className="relative min-w-0 flex-1">
             <p className="eyebrow">Em uso agora</p>
-            <p className="truncate font-display text-lg font-semibold">{activePreset.name}</p>
+            <p className="truncate font-display text-xl font-semibold">{activePreset.name}</p>
             <p className="text-xs text-muted-foreground">
               {isDirty ? "Há alterações não salvas" : "Tudo salvo"}
             </p>
           </div>
-          <Button disabled={!isDirty} onClick={saveActive}>
+          <Button className="relative" disabled={!isDirty} onClick={saveActive}>
             <Save /> Salvar alterações
           </Button>
         </section>
@@ -135,23 +146,37 @@ export function PresetsView() {
       <section className="panel p-4 sm:p-5">
         <h2 className="section-title mb-3">Meus personagens</h2>
         {presets.length === 0 ? (
-          <div className="flex flex-col items-center gap-2 py-6 text-center text-muted-foreground">
-            <UserRound className="size-8" />
-            <p className="text-sm">Nenhum personagem salvo ainda.</p>
+          <div className="empty-state">
+            <span className="empty-icon">
+              <UserRound className="size-5" />
+            </span>
+            <p className="font-display text-base font-semibold text-foreground">
+              Nenhum personagem guardado
+            </p>
+            <p className="max-w-xs text-sm">
+              Salve a ficha atual aqui em cima e ela fica esperando a próxima sessão, pronta para
+              abrir com um toque.
+            </p>
           </div>
         ) : (
-          <ul className="grid min-w-0 gap-2 md:grid-cols-2">
-            {presets.map((p) => {
+          <ul className="grid min-w-0 gap-2.5 md:grid-cols-2">
+            {presets.map((p, i) => {
               const on = p.id === activeId;
               return (
                 <li
                   key={p.id}
                   className={cn(
-                    "flex min-w-0 items-center gap-3 rounded-xl border border-border p-3",
+                    "animate-rise-in flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50",
                     on && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                   )}
+                  style={{ animationDelay: `${Math.min(i, 6) * 50}ms` }}
                 >
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
+                  <span
+                    className={cn(
+                      "grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground ring-1 ring-border",
+                      on && "ring-2 ring-primary",
+                    )}
+                  >
                     {isLocalRasterImage(p.data.photo) ? (
                       <img src={p.data.photo} alt="" className="size-full object-cover" />
                     ) : (
@@ -159,9 +184,12 @@ export function PresetsView() {
                     )}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{p.name}</p>
+                    <p className="flex items-center gap-2 font-display text-base font-semibold">
+                      <span className="truncate">{p.name}</span>
+                      {on && <span className="tag shrink-0">Em uso</span>}
+                    </p>
                     <p className="truncate text-xs text-muted-foreground">
-                      {on ? "Em uso" : describePreset(p.data)}
+                      {describePreset(p.data)}
                     </p>
                   </div>
                   {!on && (
@@ -205,15 +233,15 @@ export function PresetsView() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={downloadBackup}>
-            Exportar backup
+            <Download /> Exportar backup
           </Button>
-          <label className="flex items-center gap-2 text-sm">
-            Importar backup
-            <Input
+          <label className="inline-flex h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-border bg-surface-high px-4 text-sm font-semibold shadow-sm transition-all hover:border-primary/50 hover:bg-accent active:scale-[0.97]">
+            <Upload className="size-4" /> Importar backup
+            <input
               type="file"
               accept=".json,application/json"
               aria-label="Importar backup"
-              className="max-w-64"
+              className="sr-only"
               onChange={(event) => {
                 const file = event.currentTarget.files?.[0];
                 event.currentTarget.value = "";

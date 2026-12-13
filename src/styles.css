@@ -84,6 +84,7 @@
   --animate-feed-in: feed-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
   --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-card-in: card-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  --animate-rise-in: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
 }
 
 /* ---------- Palettes (base tokens only) ---------- */
@@ -322,6 +323,32 @@
     font-variant-numeric: tabular-nums;
     font-weight: 700;
   }
+
+  /* Estado vazio desenhado: moldura tracejada, ícone em círculo suave e
+     convite curto. Vale para seção sem item, lista sem personagem e
+     histórico sem rolagem. */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px dashed color-mix(in oklab, var(--foreground) 22%, transparent);
+    border-radius: calc(var(--radius) + 2px);
+    background-color: color-mix(in oklab, var(--foreground) 3%, transparent);
+    padding: 1.25rem 1rem;
+    text-align: center;
+    color: var(--muted-foreground);
+  }
+  .empty-state .empty-icon {
+    display: grid;
+    place-items: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    border-radius: 999px;
+    background-color: var(--primary-soft);
+    color: var(--primary);
+    margin-bottom: 0.125rem;
+  }
 }
 
 @keyframes roll-in {
@@ -386,6 +413,19 @@
   }
 }
 
+/* Entrada de cartão e de tela: sobe um pouco e assenta, como o feed
+   da sala. O atraso em cascata entra pelo estilo de cada cartão. */
+@keyframes rise-in {
+  0% {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
 /* Modo calmo: sem deslocamento nem giro, só um fade curto. A interface
    continua respondendo, nada congela. */
 @media (prefers-reduced-motion: reduce) {
@@ -425,6 +465,14 @@
     0%,
     100% {
       transform: none;
+    }
+  }
+  @keyframes rise-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
     }
   }
 }

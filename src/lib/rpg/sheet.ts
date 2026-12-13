@@ -54,6 +54,7 @@ export function baseSheet(): Sheet {
         type: "num",
         rows: ["Furtividade", "Percepção", "Persuasão"].map((l) => ({ id: uid(), l, v: 0 })),
       },
+      { id: uid(), t: "Habilidades", type: "feat", rows: [] },
       { id: uid(), t: "Itens", type: "list", rows: [] },
       { id: uid(), t: "Anotações", type: "text", text: "" },
     ],

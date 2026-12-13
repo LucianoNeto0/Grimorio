@@ -45,8 +45,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={to}
                 to={to}
                 className={cn(
-                  "rounded-full px-3 py-1.5 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground",
-                  path === to && "bg-primary-soft text-primary",
+                  "rounded-full px-3 py-1.5 text-sm font-semibold text-muted-foreground transition-all hover:text-foreground active:scale-95",
+                  path === to && "bg-primary-soft text-primary shadow-[var(--shadow-card)]",
                 )}
               >
                 {label}
@@ -86,7 +86,13 @@ export function AppShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-6 lg:pt-7">{children}</main>
+      <main className="mx-auto w-full max-w-4xl px-4 pt-5 sm:px-6 lg:pt-7">
+        {/* A chave pela rota faz cada tela entrar com a mesma subida suave
+            dos cartões. Os ícones das abas não mudam, só o entorno. */}
+        <div key={path} className="animate-rise-in">
+          {children}
+        </div>
+      </main>
 
       <nav
         aria-label="Seções"
@@ -100,14 +106,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                 key={to}
                 to={to}
                 className={cn(
-                  "flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold text-muted-foreground transition-colors",
+                  "flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold text-muted-foreground transition-colors active:scale-95",
                   on && "text-primary",
                 )}
               >
                 <span
                   className={cn(
-                    "grid h-7 w-12 place-items-center rounded-full transition-colors",
-                    on && "bg-primary-soft",
+                    "grid h-7 w-12 place-items-center rounded-full transition-all duration-300",
+                    on && "bg-primary-soft shadow-[var(--shadow-card)] ring-1 ring-primary/30",
                   )}
                 >
                   <Icon className="size-[18px]" />
@@ -135,6 +141,7 @@ export function PageTitle({
   return (
     <div className="mb-5 flex items-end justify-between gap-3">
       <div>
+        <span aria-hidden="true" className="mb-2 block h-1 w-10 rounded-full bg-primary" />
         <h1 className="text-[1.75rem] font-bold leading-tight md:text-[2rem]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
