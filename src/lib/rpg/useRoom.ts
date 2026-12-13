@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import * as Ably from "ably";
+// O pacote é o de dispositivo porque a conta do Ably usa preço por usuário
+// ativo mensal e recusa o pacote antigo "ably" com o erro 40168.
+import { createClient, type PubSubClient, type RealtimeChannel } from "@ably/pubsub-device";
 import { toast } from "sonner";
 import {
   presenceDataSchema,
@@ -47,8 +49,8 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
   });
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [connected, setConnected] = useState(false);
-  const channelRef = useRef<Ably.RealtimeChannel | null>(null);
-  const clientRef = useRef<Ably.Realtime | null>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
+  const clientRef = useRef<PubSubClient | null>(null);
   const dataRef = useRef<PresenceData>({
     nickname: initial.nickname,
     joinedAt: initial.joinedAt,
@@ -80,7 +82,7 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
     let refreshQueued = false;
     let refreshing = false;
 
-    const client = new Ably.Realtime({
+    const client = createClient({
       clientId: initial.id,
       authCallback: (_params, callback) => {
         if (firstToken) {
