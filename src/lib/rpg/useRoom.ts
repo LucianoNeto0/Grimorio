@@ -1,19 +1,28 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import * as Ably from "ably";
 import { toast } from "sonner";
-import type { RoomRequest, RoomState, Reply, RoomEvent, Entry, Session } from "./room";
+import {
+  presenceDataSchema,
+  roomEventSchema,
+  stateFromPresence,
+  type Entry,
+  type JoinedRoom,
+  type PresenceData,
+  type Profile,
+  type Reply,
+  type RoomConfig,
+  type RoomRequest,
+  type RoomState,
+} from "./room";
 
-function post(input: RoomRequest, signal: AbortSignal) {
-  return fetch("/api/sala", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify(input),
-    signal,
-    keepalive: input.action === "leave",
-  });
-}
 export async function sendRoom(input: RoomRequest): Promise<Reply> {
   try {
-    const response = await post(input, AbortSignal.timeout(15000));
+    const response = await fetch("/api/sala", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(input),
+      signal: AbortSignal.timeout(15000),
+    });
     if (response.ok) return await response.json();
   } catch {
     /* offline */
@@ -21,171 +30,313 @@ export async function sendRoom(input: RoomRequest): Promise<Reply> {
   return { ok: false, error: "Não foi possível conectar à sala." };
 }
 
-async function stream(
-  session: Session,
-  signal: AbortSignal,
-  ready: () => void,
-  receive: (event: RoomEvent) => void,
-) {
-  const res = await post({ ...session, action: "listen" }, signal);
-  if (!res.ok || !res.body) throw Error();
-  if (res.headers.get("content-type")?.includes("application/json")) {
-    const reply: Reply = await res.json();
-    if (!reply.ok) {
-      if (reply.ended) throw new Ended(reply.error);
-      throw Error();
-    }
-    if (!reply.token) throw Error();
-    const query = new URLSearchParams({
-      v: "1.1",
-      channels: reply.channel,
-      accessToken: reply.token,
-    });
-    signal.throwIfAborted();
-    return new Promise<void>((resolve) => {
-      const source = new EventSource("https://main.realtime.ably.net/sse?" + query);
-      const close = () => {
-        source.close();
-        resolve();
-      };
-      signal.addEventListener("abort", close, { once: true });
-      source.onopen = ready;
-      source.onerror = close;
-      source.onmessage = (e) => {
-        const envelope = JSON.parse(e.data);
-        if (envelope.name === "room") receive(JSON.parse(envelope.data));
-      };
-    });
-  }
-  const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-  let buffer = "";
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) return;
-      const lines = (buffer + chunk.value).split("\n");
-      buffer = lines.pop()!;
-      for (const line of lines) {
-        if (!line.startsWith("data:")) continue;
-        const data = line.slice(5).trim();
-        if (data.startsWith("subscribe,")) ready();
-        if (data.startsWith("message,")) receive(JSON.parse(data.slice(data.indexOf(",", 8) + 1)));
-      }
-    }
-  } finally {
-    await reader.cancel().catch(() => undefined);
-  }
-}
-
-class Ended extends Error {}
 type FeedItem = Entry | { kind: "notice"; id: string; text: string };
-export function useRoom(initial: Extract<Reply, { ok: true }>, exit: () => void) {
-  const [state, setState] = useState(initial.state);
+
+export function useRoom(initial: JoinedRoom, exit: () => void) {
+  const [state, setState] = useState<RoomState>({
+    limit: initial.room.limit,
+    locked: !!initial.room.verifier,
+    members: [
+      {
+        id: initial.id,
+        nickname: initial.nickname,
+        joinedAt: initial.joinedAt,
+        ...initial.profile,
+      },
+    ],
+  });
   const [feed, setFeed] = useState<FeedItem[]>([]);
   const [connected, setConnected] = useState(false);
-  const session = initial.session;
+  const channelRef = useRef<Ably.RealtimeChannel | null>(null);
+  const clientRef = useRef<Ably.Realtime | null>(null);
+  const dataRef = useRef<PresenceData>({
+    nickname: initial.nickname,
+    joinedAt: initial.joinedAt,
+    room: initial.room,
+    ...initial.profile,
+  });
+  const membersRef = useRef(state.members);
+  const exitedRef = useRef(false);
+
+  const leave = useCallback(async () => {
+    exitedRef.current = true;
+    const channel = channelRef.current;
+    const client = clientRef.current;
+    channelRef.current = null;
+    clientRef.current = null;
+    try {
+      await channel?.presence.leave();
+    } catch {
+      /* A conexão pode já ter caído; fechar o cliente também sai da presença. */
+    }
+    client?.close();
+  }, []);
+
   useEffect(() => {
     let stopped = false;
-    let retry = 0;
-    let channel = initial.channel;
-    let members = initial.state.members;
-    let listening = false;
-    let refresh = false;
-    let controller: AbortController;
-    let version = initial.state.version;
-    function append(item: FeedItem) {
-      setFeed((old) => [...old.slice(-299), item]);
-    }
-    function apply(next: RoomState, notice?: string) {
-      if (stopped || next.version <= version) return;
-      version = next.version;
-      members = next.members;
-      setState(next);
-      if (notice) append({ kind: "notice", text: notice, id: crypto.randomUUID() });
-    }
-    async function pulse() {
-      const result = await sendRoom({ ...session, action: "pulse" });
-      if (stopped) return;
-      if (!result.ok) {
-        if (result.ended) {
-          toast.error(result.error);
-          exit();
-        } else controller.abort();
-      } else {
-        apply(result.state);
-        if (result.channel !== channel && result.state.version >= version) {
-          channel = result.channel;
-          refresh = true;
-          controller.abort();
+    let firstToken = true;
+    let entered = false;
+    let initialized = false;
+    let refreshQueued = false;
+    let refreshing = false;
+
+    const client = new Ably.Realtime({
+      clientId: initial.id,
+      authCallback: (_params, callback) => {
+        if (firstToken) {
+          firstToken = false;
+          callback(null, initial.token);
+          return;
         }
+        void sendRoom({ action: "token", code: initial.code, id: initial.id }).then((reply) => {
+          if (reply.ok && reply.action === "token") callback(null, reply.token);
+          else {
+            callback(reply.ok ? "Token inválido." : reply.error, null);
+            if (!reply.ok && reply.ended) {
+              toast.error(reply.error);
+              exit();
+            }
+          }
+        });
+      },
+    });
+    const channel = client.channels.get(initial.channel);
+    clientRef.current = client;
+    channelRef.current = channel;
+
+    const append = (item: FeedItem) => {
+      if (!stopped) setFeed((old) => [...old.slice(-299), item]);
+    };
+    const notice = (text: string) => append({ kind: "notice", id: crypto.randomUUID(), text });
+
+    async function refresh(first = false) {
+      if (refreshing) {
+        refreshQueued = true;
+        return;
       }
-    }
-    function connect() {
-      if (stopped) return;
-      controller = new AbortController();
-      const signal = controller.signal;
-      const timeout = window.setTimeout(() => controller.abort(), 15000);
-      void stream(
-        session,
-        signal,
-        () => {
-          window.clearTimeout(timeout);
+      refreshing = true;
+      try {
+        do {
+          refreshQueued = false;
+          const members = await channel.presence.get();
           if (stopped) return;
-          listening = true;
-          setConnected(true);
-          void pulse();
-        },
-        (event) => {
-          if (stopped) return;
-          if (event.kind === "state") {
-            if (event.state.version <= version) return;
-            const hasLeft = members.some((m) => !event.state.members.some((n) => n.id === m.id));
-            apply(event.state, event.notice);
-            if (hasLeft) void pulse();
+          const items = members.flatMap((member) => {
+            const data = typeof member.data === "string" ? safeParse(member.data) : member.data;
+            const parsed = presenceDataSchema.safeParse(data);
+            return parsed.success ? [{ id: member.clientId, data: parsed.data }] : [];
+          });
+          const current = stateFromPresence(items);
+          if (!current) continue;
+          const previous = membersRef.current;
+          const next = current.state;
+          // Entradas simultâneas podem passar da conferência do servidor.
+          // Quem excedeu o limite, ou criou sobre um código já ocupado, sai.
+          const ownIndex = next.members.findIndex((m) => m.id === initial.id);
+          if (ownIndex >= next.limit || (first && initial.created && ownIndex > 0)) {
+            toast.error(
+              ownIndex >= next.limit
+                ? "A sala está cheia."
+                : "Esse código acabou de ser ocupado. Crie a sala novamente.",
+            );
+            exitedRef.current = true;
+            void channel.presence.leave().catch(() => undefined);
+            client.close();
+            exit();
             return;
           }
-          append(event);
-        },
-      )
-        .catch((error) => {
-          if (!stopped && error instanceof Ended) {
-            toast.error(error.message);
-            exit();
+          if (!first) {
+            for (const member of next.members)
+              if (member.id !== initial.id && !previous.some((m) => m.id === member.id))
+                notice(member.nickname + " entrou.");
+            for (const member of previous)
+              if (member.id !== initial.id && !next.members.some((m) => m.id === member.id))
+                notice(member.nickname + " saiu.");
+            if (
+              previous[0] &&
+              next.members[0] &&
+              previous[0].id !== next.members[0].id &&
+              previous.some((m) => m.id === next.members[0]!.id)
+            )
+              notice(next.members[0].nickname + " assumiu como mestre.");
           }
-        })
-        .finally(() => {
-          window.clearTimeout(timeout);
-          if (stopped) return;
-          listening = false;
-          setConnected(false);
-          retry = window.setTimeout(connect, refresh ? 0 : 2500);
-          refresh = false;
-        });
+          membersRef.current = next.members;
+          if (first) initialized = true;
+          dataRef.current = { ...dataRef.current, room: current.config };
+          setState(next);
+        } while (refreshQueued && !stopped);
+      } catch {
+        /* A próxima mudança de presença ou reconexão reconcilia a lista. */
+      } finally {
+        refreshing = false;
+      }
     }
-    connect();
-    const timer = window.setInterval(() => {
-      if (listening) void pulse();
-    }, 20000);
-    const offline = () => controller.abort();
-    const online = () => {
-      void pulse();
-      controller.abort();
+
+    async function start() {
+      try {
+        await channel.subscribe("room", (message) => {
+          if (stopped) return;
+          const raw = typeof message.data === "string" ? safeParse(message.data) : message.data;
+          const parsed = roomEventSchema.safeParse(raw);
+          if (!parsed.success) return;
+          const event = parsed.data;
+          if (event.kind === "roll") {
+            // Rolagens válidas são publicadas pelo servidor, nunca por clientes.
+            if (message.clientId === "grimorio-server") append(event);
+            return;
+          }
+          if (event.kind === "chat") {
+            const member = membersRef.current.find((m) => m.id === event.sender);
+            if (message.clientId === event.sender && member)
+              append({ ...event, nickname: member.nickname, character: member.characters[0]! });
+            return;
+          }
+          if (event.kind === "kick") {
+            if (event.target === initial.id && message.clientId === membersRef.current[0]?.id) {
+              toast.error("Você foi removido da sala.");
+              exitedRef.current = true;
+              void channel.presence.leave().catch(() => undefined);
+              client.close();
+              exit();
+            }
+            return;
+          }
+          // config: só o mestre atual muda senha/limite da sala.
+          if (message.clientId !== membersRef.current[0]?.id) return;
+          const changed =
+            dataRef.current.room.verifier !== event.room.verifier ||
+            dataRef.current.room.limit !== event.room.limit;
+          dataRef.current = { ...dataRef.current, room: event.room };
+          setState((old) => ({ ...old, limit: event.room.limit, locked: !!event.room.verifier }));
+          notice(event.room.verifier ? "Senha atualizada." : "Senha removida.");
+          if (changed && entered)
+            void channel.presence.update(dataRef.current).catch(() => undefined);
+        });
+        await channel.presence.subscribe(() => {
+          if (initialized) void refresh();
+        });
+        await channel.presence.enter(dataRef.current);
+        entered = true;
+        await refresh(true);
+        if (!stopped) setConnected(true);
+      } catch {
+        if (!stopped) toast.error("Não foi possível conectar à sala.");
+      }
+    }
+
+    const onConnected = () => {
+      if (!stopped && entered) setConnected(true);
     };
-    const leave = (e: PageTransitionEvent) => {
-      if (!e.persisted) void sendRoom({ ...session, action: "leave" });
+    const onDisconnected = () => {
+      if (!stopped) setConnected(false);
     };
-    window.addEventListener("pagehide", leave);
-    window.addEventListener("offline", offline);
-    window.addEventListener("online", online);
+    client.connection.on("connected", onConnected);
+    client.connection.on("disconnected", onDisconnected);
+    client.connection.on("suspended", onDisconnected);
+    client.connection.on("failed", onDisconnected);
+    void start();
+
     return () => {
       stopped = true;
-      controller.abort();
-      window.clearTimeout(retry);
-      window.clearInterval(timer);
-      window.removeEventListener("pagehide", leave);
-      window.removeEventListener("offline", offline);
-      window.removeEventListener("online", online);
+      client.connection.off("connected", onConnected);
+      client.connection.off("disconnected", onDisconnected);
+      client.connection.off("suspended", onDisconnected);
+      client.connection.off("failed", onDisconnected);
+      if (!exitedRef.current) {
+        void channel.presence.leave().catch(() => undefined);
+      }
+      client.close();
+      if (clientRef.current === client) clientRef.current = null;
+      if (channelRef.current === channel) channelRef.current = null;
     };
-  }, [initial, session, exit]);
-  return { state, feed, connected };
+  }, [initial, exit]);
+
+  const chat = useCallback(
+    async (text: string) => {
+      const channel = channelRef.current;
+      if (!channel) return false;
+      const entry: Entry = {
+        id: crypto.randomUUID(),
+        sender: initial.id,
+        nickname: dataRef.current.nickname,
+        character: dataRef.current.characters[0]!,
+        kind: "chat",
+        text: text.trim(),
+      };
+      try {
+        await channel.publish("room", entry);
+        return true;
+      } catch {
+        toast.error("Não foi possível enviar a mensagem.");
+        return false;
+      }
+    },
+    [initial.id],
+  );
+
+  const updateProfile = useCallback(async (profile: Profile) => {
+    const channel = channelRef.current;
+    if (!channel) return false;
+    const next = { ...dataRef.current, ...profile };
+    try {
+      await channel.presence.update(next);
+      dataRef.current = next;
+      return true;
+    } catch {
+      toast.error("Não foi possível atualizar os personagens na sala.");
+      return false;
+    }
+  }, []);
+
+  const kick = useCallback(async (target: string) => {
+    const channel = channelRef.current;
+    if (!channel) return false;
+    try {
+      await channel.publish("room", { kind: "kick", id: crypto.randomUUID(), target });
+      return true;
+    } catch {
+      toast.error("Não foi possível expulsar o participante.");
+      return false;
+    }
+  }, []);
+
+  const changePassword = useCallback(
+    async (password: string) => {
+      const channel = channelRef.current;
+      if (!channel) return false;
+      const reply = await sendRoom({
+        action: "password",
+        code: initial.code,
+        id: initial.id,
+        password,
+      });
+      if (!reply.ok) {
+        toast.error(reply.error);
+        if (reply.ended) exit();
+        return false;
+      }
+      if (reply.action !== "password") return false;
+      const room: RoomConfig = { ...dataRef.current.room, verifier: reply.verifier };
+      dataRef.current = { ...dataRef.current, room };
+      setState((old) => ({ ...old, locked: !!room.verifier }));
+      try {
+        await channel.presence.update(dataRef.current);
+        await channel.publish("room", { kind: "config", id: crypto.randomUUID(), room });
+        return true;
+      } catch {
+        toast.error("Não foi possível atualizar a senha da sala.");
+        return false;
+      }
+    },
+    [initial.code, initial.id, exit],
+  );
+
+  return { state, feed, connected, chat, updateProfile, kick, changePassword, leave };
+}
+
+function safeParse(value: string) {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
 }
