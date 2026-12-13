@@ -737,14 +737,14 @@ function Table({
               <div
                 key={e.id}
                 className={
-                  "animate-feed-in flex items-center gap-3 rounded-2xl border p-3 " +
+                  "animate-feed-in flex items-center gap-2 rounded-2xl border px-3 py-2 " +
                   (e.result.critical
                     ? "border-primary bg-primary-soft shadow-[var(--shadow-glow)]"
                     : "border-border bg-surface-high/70")
                 }
               >
                 <div className="min-w-0 flex-1">
-                  <strong className="block truncate">
+                  <strong className="block truncate text-sm">
                     {e.nickname}{" "}
                     <span className="font-normal text-muted-foreground">· {e.character}</span>
                   </strong>
@@ -767,7 +767,7 @@ function Table({
                       <span className="font-bold text-advantage">Crítico!</span>
                     )}
                   </p>
-                  <p className="mt-1.5 flex flex-wrap gap-1" aria-label={e.result.text}>
+                  <p className="mt-1 flex flex-wrap gap-1" aria-label={e.result.text}>
                     {e.result.dice.map((die, i) => {
                       const discarded =
                         e.result.mode !== "normal" && i !== e.result.dice.indexOf(e.result.kept);
@@ -776,7 +776,7 @@ function Table({
                           key={i}
                           title={discarded ? "Dado descartado" : "Dado que contou"}
                           className={
-                            "numeral grid size-9 place-items-center rounded-lg border text-base font-semibold " +
+                            "numeral grid size-7 place-items-center rounded-md border text-sm font-semibold " +
                             (discarded
                               ? "border-border text-muted-foreground line-through decoration-2 opacity-70"
                               : "border-primary/70 bg-primary-soft text-primary")
@@ -788,7 +788,7 @@ function Table({
                     })}
                   </p>
                 </div>
-                <span className="numeral text-4xl text-primary">{e.result.total}</span>
+                <span className="numeral text-3xl text-primary">{e.result.total}</span>
               </div>
             ),
           )}
