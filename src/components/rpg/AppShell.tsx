@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       <header className="sticky top-0 z-30 overflow-hidden border-b border-border/60 bg-background/80 backdrop-blur-md">
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-10 -top-16 size-40 rounded-full bg-arcane-soft blur-3xl"
+          className="pointer-events-none absolute -left-10 -top-16 size-40 rounded-full bg-primary-soft blur-3xl"
         />
         <div className="relative mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2">
