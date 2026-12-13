@@ -34,6 +34,11 @@ async function ably(path: string, init: RequestInit = {}) {
     signal: AbortSignal.timeout(5000),
     headers: {
       Authorization: "Basic " + Buffer.from(ablyKey()).toString("base64"),
+      // A consulta de presença exige cliente identificado; sem este cabeçalho
+      // o Ably recusa com o erro 40161. O mesmo identificador marca as
+      // publicações do servidor, que os clientes usam para reconhecer as
+      // rolagens oficiais da sala.
+      "X-Ably-ClientId": Buffer.from("grimorio-server").toString("base64"),
       Accept: "application/json",
       ...init.headers,
     },
@@ -86,7 +91,6 @@ async function publish(channel: string, event: RoomEvent) {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      "X-Ably-ClientId": Buffer.from("grimorio-server").toString("base64"),
     },
     body: JSON.stringify({ name: "room", data: event }),
   });
