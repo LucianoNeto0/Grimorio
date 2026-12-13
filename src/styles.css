@@ -84,7 +84,7 @@
   --animate-feed-in: feed-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
   --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-card-in: card-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  --animate-rise-in: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.05) both;
+  --animate-rise-in: rise-in 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.05) backwards;
 }
 
 /* ---------- Palettes (base tokens only) ---------- */
@@ -485,7 +485,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  opacity: 0.25;
+  opacity: 0.5;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .room-embers {
