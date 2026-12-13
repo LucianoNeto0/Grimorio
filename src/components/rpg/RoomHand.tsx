@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Check, Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { Check, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { uid, type Sheet } from "@/lib/rpg/sheet";
 import { RpgContext } from "@/lib/rpg/store-context";
@@ -29,8 +29,11 @@ export function CardPicker({
 }) {
   return (
     <div className="space-y-2">
-      <p className="eyebrow">Personagens · {ids.length}/5</p>
-      <div className="grid max-h-48 gap-1 overflow-auto">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="eyebrow">Seu personagem na sala · {ids.length}/5</p>
+        <p className="text-[11px] text-muted-foreground">A foto do primeiro vira seu perfil</p>
+      </div>
+      <div className="grid max-h-48 gap-1.5 overflow-auto pr-0.5">
         {cards.map((c) => {
           const picked = ids.includes(c.id);
           return (
@@ -39,15 +42,15 @@ export function CardPicker({
               key={c.id}
               aria-pressed={picked}
               disabled={!picked && ids.length === 5}
-              className="flex min-w-0 items-center gap-2 rounded-lg border p-2 text-sm disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary-soft"
+              className="flex min-w-0 items-center gap-2 rounded-xl border bg-surface-high/60 p-2 text-sm transition hover:border-primary/60 disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary-soft aria-pressed:shadow-[var(--shadow-glow)]"
               onClick={() => select(picked ? ids.filter((id) => id !== c.id) : [...ids, c.id])}
             >
               <Avatar photo={c.sheet.photo} name={c.name} />
-              <span className="truncate">{c.name}</span>
+              <span className="truncate font-medium">{c.name}</span>
               {picked && (
-                <span className="ml-auto flex items-center gap-1 text-xs font-semibold text-primary">
-                  {ids[0] === c.id ? "Perfil" : ""}
-                  <Check size={15} />
+                <span className="ml-auto flex items-center gap-1.5">
+                  {ids[0] === c.id && <span className="tag">Perfil</span>}
+                  <Check size={15} className="text-primary" />
                 </span>
               )}
             </button>
@@ -58,36 +61,78 @@ export function CardPicker({
   );
 }
 
-export function Hand({ cards, open }: { cards: Card[]; open: (c: Card) => void }) {
+export function Hand({
+  cards,
+  open,
+  onAdd,
+}: {
+  cards: Card[];
+  open: (c: Card) => void;
+  onAdd?: () => void;
+}) {
+  const single = cards.length === 1;
   return (
-    <div className="flex justify-center gap-1 pt-2 pb-1 sm:gap-3">
+    <div className="flex items-end justify-center px-1 pt-3 pb-1">
       {cards.map((card, i) => {
         const offset = i - (cards.length - 1) / 2;
         const bar = card.sheet.secs.find((s) => s.type === "bar");
         const hp = bar?.rows.find((r) => /vida|^pv$|^hp$/i.test(r.l)) ?? bar?.rows[0];
         return (
-          <button
+          <div
             key={card.id}
-            title={card.name}
-            onClick={() => open(card)}
+            className={"relative shrink-0 " + (single ? "" : "-ml-3 first:ml-0 sm:-ml-2")}
             style={{
-              transform: "translateY(" + Math.abs(offset) * 3 + "px) rotate(" + offset * 2 + "deg)",
+              transform:
+                "translateY(" + Math.abs(offset) * 5 + "px) rotate(" + offset * 3.5 + "deg)",
+              transformOrigin: "50% 130%",
+              zIndex: i + 1,
             }}
-            className={
-              "panel flex min-w-0 flex-1 flex-col items-center px-1 py-1.5 text-xs transition hover:border-primary " +
-              (cards.length === 1 ? "max-w-52 !flex-row justify-center gap-2 !py-3" : "max-w-32")
-            }
           >
-            <Avatar name={card.name} photo={card.sheet.photo} />
-            <strong className="max-w-full truncate">{card.name}</strong>
-            {hp && (
-              <span className="max-w-full truncate font-semibold text-life">
-                ♥ {hp.v}/{hp.max}
+            <button
+              title={card.name}
+              aria-label={"Abrir ficha de " + card.name}
+              onClick={() => open(card)}
+              className={
+                "panel animate-card-in flex min-w-0 flex-col items-center gap-0.5 px-1.5 pt-2 pb-2.5 text-xs shadow-[var(--shadow-lift)] transition duration-200 hover:-translate-y-2 hover:border-primary focus-visible:-translate-y-2 focus-visible:border-primary " +
+                (single ? "w-44 !flex-row justify-center gap-2.5 !px-3 !py-3" : "w-24 sm:w-28")
+              }
+            >
+              <Avatar name={card.name} photo={card.sheet.photo} />
+              <span className="flex min-w-0 flex-col items-center">
+                <strong className="max-w-full truncate">{card.name}</strong>
+                {hp && (
+                  <span className="max-w-full truncate font-semibold text-life">
+                    ♥ {hp.v}/{hp.max}
+                  </span>
+                )}
               </span>
-            )}
-          </button>
+            </button>
+          </div>
         );
       })}
+      {onAdd && cards.length < 5 && (
+        <div
+          className="relative -ml-3 shrink-0 sm:-ml-2"
+          style={{
+            transform: "translateY(5px) rotate(4deg)",
+            transformOrigin: "50% 130%",
+            zIndex: cards.length + 1,
+          }}
+        >
+          <button
+            type="button"
+            onClick={onAdd}
+            aria-label="Adicionar outra ficha à mão"
+            className="flex w-16 flex-col items-center gap-0.5 rounded-[calc(var(--radius)+4px)] border border-dashed border-primary/50 bg-primary-soft/40 px-1.5 pt-2 pb-2.5 text-xs text-primary transition duration-200 hover:-translate-y-2 hover:border-primary hover:bg-primary-soft"
+          >
+            <span className="grid size-8 place-items-center rounded-full border border-primary/50">
+              <Plus size={16} />
+            </span>
+            <strong className="truncate">Adicionar</strong>
+            <span className="font-semibold text-muted-foreground">{cards.length}/5</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -103,6 +148,8 @@ export function ExpandedCard({
 }) {
   const store = useRpg();
   const [xp, setXp] = useState("");
+  const [drag, setDrag] = useState(0);
+  const dragStart = useRef<number | null>(null);
   const preset = store.presets.find((p) => p.id === card.id);
   const update = (fn: (sheet: Sheet) => void) => {
     if (!preset) {
@@ -117,8 +164,10 @@ export function ExpandedCard({
       value={{ ...store, sheet: card.sheet, activePreset: preset, update, roomCheck: check }}
     >
       <div
-        className="fixed inset-0 z-40 overflow-y-auto bg-background pb-24"
+        className="animate-sheet-up fixed inset-0 z-40 overflow-y-auto bg-background pb-24"
         style={{
+          transform: drag ? "translateY(" + drag + "px)" : undefined,
+          transition: dragStart.current === null ? "transform 0.2s" : undefined,
           backgroundImage:
             "linear-gradient(color-mix(in oklab, var(--background) var(--bg-dim), transparent), color-mix(in oklab, var(--background) var(--bg-dim), transparent)), var(--bg-image)",
           backgroundSize: "cover",
@@ -127,37 +176,61 @@ export function ExpandedCard({
         }}
       >
         <div className="mx-auto max-w-4xl px-3">
-          <div className="sticky top-0 z-10 flex items-center gap-2 bg-background py-2">
-            <strong className="min-w-0 flex-1 truncate">{card.name}</strong>
-            <select
-              aria-label="Visual da ficha"
-              className="max-w-32 rounded-lg border border-input bg-surface-high p-2 text-xs outline-none focus:border-primary"
-              value=""
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value.startsWith("saved:"))
-                  store.setTheme(store.themes.find((t) => t.id === value.slice(6))?.t ?? null);
-                else store.setTheme({ pal: value as PaletteKey });
-              }}
-            >
-              <option value="" disabled>
-                Visual
-              </option>
-              <option value="saved:">Automático</option>
-              {Object.entries(PALETTES).map(([key, p]) => (
-                <option key={key} value={key}>
-                  {p.name}
+          <div
+            className="sticky top-0 z-10 -mx-3 touch-none bg-background/95 px-3 pt-1.5 pb-2 backdrop-blur"
+            onPointerDown={(e) => {
+              dragStart.current = e.clientY;
+            }}
+            onPointerMove={(e) => {
+              if (dragStart.current !== null) setDrag(Math.max(0, e.clientY - dragStart.current));
+            }}
+            onPointerUp={() => {
+              if (drag > 90) close();
+              dragStart.current = null;
+              setDrag(0);
+            }}
+            onPointerCancel={() => {
+              dragStart.current = null;
+              setDrag(0);
+            }}
+          >
+            <div
+              aria-hidden
+              className="mx-auto mb-1.5 h-1.5 w-12 rounded-full bg-primary/40"
+              title="Puxe para baixo para recolher"
+            />
+            <div className="flex items-center gap-2">
+              <strong className="min-w-0 flex-1 truncate">{card.name}</strong>
+              <select
+                aria-label="Visual da ficha"
+                className="max-w-32 rounded-lg border border-input bg-surface-high p-2 text-xs outline-none focus:border-primary"
+                value=""
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value.startsWith("saved:"))
+                    store.setTheme(store.themes.find((t) => t.id === value.slice(6))?.t ?? null);
+                  else store.setTheme({ pal: value as PaletteKey });
+                }}
+              >
+                <option value="" disabled>
+                  Visual
                 </option>
-              ))}
-              {store.themes.map((t) => (
-                <option key={t.id} value={"saved:" + t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <Button onClick={close} size="sm">
-              Recolher
-            </Button>
+                <option value="saved:">Automático</option>
+                {Object.entries(PALETTES).map(([key, p]) => (
+                  <option key={key} value={key}>
+                    {p.name}
+                  </option>
+                ))}
+                {store.themes.map((t) => (
+                  <option key={t.id} value={"saved:" + t.id}>
+                    {t.name}
+                  </option>
+                ))}
+              </select>
+              <Button onClick={close} size="sm">
+                <ChevronDown /> Recolher
+              </Button>
+            </div>
           </div>
           <form
             className="flex flex-wrap items-center gap-2 text-sm"

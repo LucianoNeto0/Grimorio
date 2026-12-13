@@ -81,6 +81,9 @@
 
   --animate-roll-in: roll-in 0.55s cubic-bezier(0.2, 0.9, 0.25, 1.2);
   --animate-shake: shake 0.45s ease-in-out;
+  --animate-feed-in: feed-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+  --animate-sheet-up: sheet-up 0.32s cubic-bezier(0.2, 0.9, 0.3, 1);
+  --animate-card-in: card-in 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
 
 /* ---------- Palettes (base tokens only) ---------- */
@@ -345,5 +348,83 @@
   }
   75% {
     transform: translateX(4px) rotate(3deg);
+  }
+}
+
+/* Entrada de rolagem ou mensagem no feed da sala: sobe e assenta. */
+@keyframes feed-in {
+  0% {
+    transform: translateY(10px) scale(0.98);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+/* Ficha expandida da mão de cartas: desliza de baixo para cima. */
+@keyframes sheet-up {
+  0% {
+    transform: translateY(48px);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+/* Carta nova entrando no leque da mão. */
+@keyframes card-in {
+  0% {
+    transform: translateY(18px) scale(0.9);
+    opacity: 0;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+/* Modo calmo: sem deslocamento nem giro, só um fade curto. A interface
+   continua respondendo, nada congela. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes feed-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes sheet-up {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes card-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes roll-in {
+    0% {
+      opacity: 0;
+    }
+    100% {
+      opacity: 1;
+    }
+  }
+  @keyframes shake {
+    0%,
+    100% {
+      transform: none;
+    }
   }
 }
