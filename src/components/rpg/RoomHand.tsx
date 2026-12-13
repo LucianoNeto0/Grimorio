@@ -142,7 +142,7 @@ export function Hand({
                       {hp.v}/{hp.max}
                     </strong>
                   </span>
-                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+                  <span className="mt-1 block h-1.5 rounded-full bg-muted">
                     <span
                       className="bar-gloss block h-full rounded-full bg-life transition-all"
                       style={{

@@ -148,18 +148,19 @@ export function ThemeView() {
           <span className="tabular-nums text-muted-foreground">{barGloss}%</span>
         </div>
         <p className="mb-3 text-sm text-muted-foreground">
-          O efeito de líquido brilhoso das barras de Vida, Mana e das que você criar. Arraste para
-          deixar mais forte, mais discreto ou tirar de vez.
+          O líquido com bolhas e o brilho que sai das barras de Vida, Mana e das que você criar.
+          Arraste para deixar mais forte, mais discreto ou tirar de vez.
         </p>
         <div
           aria-hidden="true"
-          className="mb-4 h-5 overflow-hidden rounded-full bg-muted shadow-inner ring-1 ring-border"
+          className="mb-4 h-5 rounded-full bg-muted shadow-inner ring-1 ring-border"
         >
           <div
             className="bar-gloss h-full w-3/4 rounded-full"
             style={{
               background:
                 "linear-gradient(90deg, var(--life), color-mix(in oklab, var(--life) 70%, var(--card)))",
+              ["--bar-color" as string]: "var(--life)",
             }}
           />
         </div>
