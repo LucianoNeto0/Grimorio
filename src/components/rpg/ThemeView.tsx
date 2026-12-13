@@ -41,7 +41,7 @@ export function ThemeView() {
             label="Automático"
             active={!theme}
             onClick={() => setTheme(null)}
-            swatch={[PALETTES.pergaminho, PALETTES.noite]}
+            swatch={[PALETTES.pergaminho, PALETTES.arcano]}
           />
           {(Object.keys(PALETTES) as PaletteKey[]).map((k) => (
             <ThemeCard
@@ -215,7 +215,7 @@ function ThemeCard({
       onClick={onClick}
       className={cn(
         "relative overflow-hidden rounded-xl border-2 border-border text-left transition-all hover:-translate-y-0.5",
-        active && "border-primary shadow-[var(--shadow-glow)]",
+        active && "border-primary shadow-[var(--shadow-glow)] ring-2 ring-primary/40",
       )}
     >
       <div className="flex h-16">

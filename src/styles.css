@@ -9,10 +9,14 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Grimório design system.
+ * Grimório design system — visual Arcano Escuro.
  * Each palette sets only its base tokens (background, card, foreground, primary,
  * primary-foreground). Every other token is derived with color-mix, so palettes
  * and the user's custom colors (applied as inline vars) stay coherent.
+ * The accent (primary) commands action and selection; in the Arcano palette and
+ * in Automático's dark choice it is the guide's gold, in the other palettes each
+ * theme's own accent takes gold's place. Purple (--arcane) is atmosphere only,
+ * and the state colors (life, mana, advantage) never follow the theme.
  */
 
 @theme inline {
@@ -36,6 +40,14 @@
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-soft: var(--primary-soft);
+  --color-primary-bright: var(--primary-bright);
+  --color-surface-high: var(--surface-high);
+  --color-arcane: var(--arcane);
+  --color-arcane-foreground: var(--arcane-foreground);
+  --color-arcane-soft: var(--arcane-soft);
+  --color-life: var(--life);
+  --color-mana: var(--mana);
+  --color-advantage: var(--advantage);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
@@ -83,12 +95,13 @@
 }
 
 @media (prefers-color-scheme: dark) {
+  /* Automático no escuro usa a base Arcano Escuro do guia. */
   :root:not([data-theme]) {
-    --background: oklch(0.185 0.008 50);
-    --card: oklch(0.23 0.009 50);
-    --foreground: oklch(0.93 0.014 80);
-    --primary: oklch(0.7 0.14 35);
-    --primary-foreground: oklch(0.18 0.01 50);
+    --background: #0b0b11;
+    --card: #16161f;
+    --foreground: #f2ecdb;
+    --primary: #e0b84f;
+    --primary-foreground: #201806;
     color-scheme: dark;
   }
 }
@@ -129,12 +142,13 @@
   color-scheme: light;
 }
 
+/* Arcano recebe a paleta completa do guia Arcano Escuro. */
 [data-theme="arcano"] {
-  --background: oklch(0.19 0.04 298);
-  --card: oklch(0.24 0.05 298);
-  --foreground: oklch(0.95 0.016 300);
-  --primary: oklch(0.72 0.16 295);
-  --primary-foreground: oklch(0.17 0.04 298);
+  --background: #0b0b11;
+  --card: #16161f;
+  --foreground: #f2ecdb;
+  --primary: #e0b84f;
+  --primary-foreground: #201806;
   color-scheme: dark;
 }
 
@@ -146,15 +160,27 @@
   --popover: var(--card);
   --popover-foreground: var(--foreground);
   --primary-soft: color-mix(in oklab, var(--primary) 15%, var(--card));
-  --secondary: color-mix(in oklab, var(--foreground) 6%, var(--card));
+  /* Dourado-claro do guia: o acento clareado em direção ao texto. */
+  --primary-bright: color-mix(in oklab, var(--primary) 78%, var(--foreground));
+  /* Superfície-alta do guia: cartão dentro de cartão, campos e botões de dado. */
+  --surface-high: color-mix(in oklab, var(--foreground) 6%, var(--card));
+  /* Roxo arcano: clima e Criar com IA, nunca cor de comando. */
+  --arcane: #7c3aed;
+  --arcane-foreground: #f5f0ff;
+  --arcane-soft: color-mix(in oklab, var(--arcane) 26%, transparent);
+  /* Cores de estado do guia, iguais em todos os temas. */
+  --life: #e5484d;
+  --mana: #2dd4bf;
+  --advantage: #34d399;
+  --secondary: var(--surface-high);
   --secondary-foreground: var(--foreground);
   --muted: color-mix(in oklab, var(--foreground) 5%, var(--card));
-  --muted-foreground: color-mix(in oklab, var(--foreground) 58%, var(--card));
+  --muted-foreground: color-mix(in oklab, var(--foreground) 64%, var(--card));
   --accent: color-mix(in oklab, var(--primary) 12%, var(--card));
   --accent-foreground: var(--foreground);
-  --destructive: oklch(0.58 0.21 27);
+  --destructive: var(--life);
   --destructive-foreground: oklch(0.98 0.01 80);
-  --success: oklch(0.6 0.13 150);
+  --success: var(--advantage);
   --border: color-mix(in oklab, var(--foreground) 13%, var(--card));
   --input: color-mix(in oklab, var(--foreground) 18%, var(--card));
   --ring: var(--primary);
@@ -177,11 +203,7 @@
     0 8px 24px -16px color-mix(in oklab, var(--foreground) 35%, transparent);
   --shadow-lift: 0 18px 40px -18px color-mix(in oklab, var(--foreground) 45%, transparent);
   --shadow-glow: 0 10px 30px -10px color-mix(in oklab, var(--primary) 55%, transparent);
-  --gradient-primary: linear-gradient(
-    135deg,
-    var(--primary),
-    color-mix(in oklab, var(--primary) 70%, var(--foreground))
-  );
+  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-bright));
 
   /* Optional background image set by the Visual tab */
   --bg-image: none;
@@ -240,15 +262,31 @@
   .panel {
     background-color: var(--card);
     border: 1px solid var(--border);
-    border-radius: var(--radius-2xl);
+    border-radius: calc(var(--radius) + 4px);
     box-shadow: var(--shadow-card);
   }
 
   .section-title {
     font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.125rem;
+    font-weight: 700;
+    font-size: 1.25rem;
+    line-height: 1.25;
     color: var(--foreground);
+  }
+
+  /* Tag do guia: pílula com fundo do acento bem transparente, borda fina
+     do acento e texto no acento clareado. */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
+    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
+    padding: 0.125rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.25;
+    color: var(--primary-bright);
   }
 
   .eyebrow {

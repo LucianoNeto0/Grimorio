@@ -92,9 +92,9 @@ export function sheetFromAi(c: GeneratedCharacter, photo?: string, guide?: strin
         t: "Barras",
         type: "bar",
         rows: [
-          { id: uid(), l: t20 ? "PV" : "Vida", v: vida, max: vida, c: "#c0392b" },
+          { id: uid(), l: t20 ? "PV" : "Vida", v: vida, max: vida, c: "#e5484d" },
           ...(mana > 0
-            ? [{ id: uid(), l: t20 ? "PM" : "Mana", v: mana, max: mana, c: "#2e6fd0" }]
+            ? [{ id: uid(), l: t20 ? "PM" : "Mana", v: mana, max: mana, c: "#2dd4bf" }]
             : []),
         ],
       },

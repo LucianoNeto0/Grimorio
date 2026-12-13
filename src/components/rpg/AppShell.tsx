@@ -21,8 +21,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-dvh pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-10">
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/80 backdrop-blur-md">
-        <div className="mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 sm:px-6">
+      <header className="sticky top-0 z-30 overflow-hidden border-b border-border/60 bg-background/80 backdrop-blur-md">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-10 -top-16 size-40 rounded-full bg-arcane-soft blur-3xl"
+        />
+        <div className="relative mx-auto flex h-14 max-w-4xl items-center gap-3 px-4 sm:px-6">
           <Link to="/" className="flex items-center gap-2">
             <img
               src="/icon-192.png"
@@ -131,7 +135,7 @@ export function PageTitle({
   return (
     <div className="mb-5 flex items-end justify-between gap-3">
       <div>
-        <h1 className="text-2xl font-semibold md:text-3xl">{title}</h1>
+        <h1 className="text-[1.75rem] font-bold leading-tight md:text-[2rem]">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
       </div>
       {action}

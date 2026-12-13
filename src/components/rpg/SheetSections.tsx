@@ -282,18 +282,22 @@ function BarSection({
             ) : (
               <div className="mb-1.5 flex items-baseline justify-between">
                 <span className="font-semibold">{r.l}</span>
-                <span className="numeral text-lg">
+                <span className="numeral text-xl">
                   {r.v}
                   <span className="text-sm font-medium text-muted-foreground"> / {r.max}</span>
                 </span>
               </div>
             )}
-            <div className="h-3.5 overflow-hidden rounded-full bg-muted ring-1 ring-border">
+            <div className="h-4 overflow-hidden rounded-full bg-muted ring-1 ring-border">
               <div
                 className="h-full rounded-full transition-[width] duration-300 ease-out"
                 style={{
                   width: `${pct}%`,
                   background: `linear-gradient(90deg, ${r.c}, color-mix(in oklab, ${r.c} 70%, var(--card)))`,
+                  boxShadow:
+                    pct >= 100
+                      ? `0 0 12px color-mix(in oklab, ${r.c} 65%, transparent)`
+                      : undefined,
                 }}
               />
             </div>
@@ -312,7 +316,7 @@ function BarSection({
                   inputMode="numeric"
                   min={1}
                   aria-label={`Quantidade para ${r.l}`}
-                  className="h-8 w-14 rounded-lg border border-input bg-background/50 text-center text-sm font-semibold outline-none focus:border-primary"
+                  className="h-8 w-14 rounded-lg border border-input bg-surface-high text-center text-sm font-semibold outline-none focus:border-primary"
                   value={amount[r.id] ?? "1"}
                   onChange={(e) => setAmount((a) => ({ ...a, [r.id]: e.target.value }))}
                 />
@@ -399,13 +403,13 @@ function NumSection({
         {section.rows.map((r) => (
           <div
             key={r.id}
-            className="group relative flex flex-col items-center rounded-xl border border-border bg-background/40 px-2 pb-2 pt-2.5"
+            className="group relative flex flex-col items-center rounded-xl border border-border bg-surface-high px-2 pb-2 pt-2.5"
           >
             <span className="eyebrow">{r.l}</span>
             <input
               inputMode="numeric"
               aria-label={r.l}
-              className="numeral w-full bg-transparent text-center text-3xl outline-none focus:text-primary"
+              className="numeral w-full bg-transparent text-center text-[2rem] leading-tight text-primary outline-none"
               value={r.v}
               onChange={(e) => setVal(r.id, e.target.value)}
             />
@@ -416,7 +420,7 @@ function NumSection({
               type="button"
               onClick={() => roll(r)}
               disabled={modifier(r) === null}
-              className="mt-1 flex items-center gap-1 rounded-full bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
+              className="mt-1 flex items-center gap-1 rounded-full border border-primary/40 bg-primary-soft px-2.5 py-0.5 text-[11px] font-bold text-primary-bright transition-colors hover:bg-primary hover:text-primary-foreground disabled:opacity-50"
               aria-label={`Rolar d${r.die ?? 20} para ${r.l}`}
             >
               <Dices className="size-3" /> d{r.die ?? 20}
@@ -467,7 +471,7 @@ function NumSection({
           <input
             inputMode="numeric"
             aria-label={r.l}
-            className="numeral h-9 w-16 rounded-lg border border-input bg-background/50 text-center text-lg outline-none focus:border-primary"
+            className="numeral h-9 w-16 rounded-lg border border-input bg-surface-high text-center text-lg outline-none focus:border-primary"
             value={r.v}
             placeholder="0"
             onChange={(e) => setVal(r.id, e.target.value)}
@@ -507,6 +511,7 @@ function NumSection({
             <Button
               size="icon-sm"
               variant="soft"
+              className="h-8 w-auto rounded-full border border-primary/40 px-2.5"
               onClick={() => roll(r)}
               disabled={modifier(r) === null}
               aria-label={`Rolar d${r.die ?? 20} para ${r.l}`}
@@ -538,8 +543,7 @@ function NumSection({
   );
 }
 
-const CHIP =
-  "rounded-full bg-primary-soft px-2 py-0.5 text-[11px] font-bold leading-tight text-primary";
+const CHIP = "tag";
 /** Multi-line text that grows with its content instead of scrolling sideways. */
 const GROW = "w-full resize-none bg-transparent outline-none [field-sizing:content]";
 
@@ -631,7 +635,7 @@ function ListSection({
               </div>
               <span className="pt-2 text-xs text-muted-foreground">×</span>
               <input
-                className="mt-0.5 h-8 w-14 rounded-lg border border-input bg-background/50 px-1 text-center text-sm font-semibold outline-none focus:border-primary sm:w-20"
+                className="mt-0.5 h-8 w-14 rounded-lg border border-input bg-surface-high px-1 text-center text-sm font-semibold outline-none focus:border-primary sm:w-20"
                 value={r.v}
                 placeholder="qtd"
                 aria-label={`Quantidade de ${r.l}`}
@@ -668,7 +672,7 @@ function ListSection({
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
             placeholder="Novo item…"
-            className="h-9 flex-1 rounded-lg border border-input bg-background/50 px-3 text-sm outline-none focus:border-primary"
+            className="h-9 flex-1 rounded-lg border border-input bg-surface-high px-3 text-sm outline-none focus:border-primary"
           />
           <Button type="submit" size="sm" variant="soft" disabled={!draft.trim()} className="h-9">
             <Plus /> Adicionar
@@ -705,7 +709,7 @@ function FeatSection({
       )}
       <div className="grid gap-2.5 sm:grid-cols-2">
         {section.rows.map((r) => (
-          <div key={r.id} className="rounded-xl border border-border bg-background/40 p-3">
+          <div key={r.id} className="rounded-xl border border-border bg-surface-high p-3">
             <div className="flex items-center gap-2">
               {edit ? (
                 <input

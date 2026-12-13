@@ -42,10 +42,10 @@ export const PALETTES: Record<
   rubi: { name: "Rubi", bg: "#faeef0", card: "#fffdfd", tx: "#2e1519", ac: "#c2185b", dark: false },
   arcano: {
     name: "Arcano",
-    bg: "#1b1428",
-    card: "#271d38",
-    tx: "#f0e9fb",
-    ac: "#a97bff",
+    bg: "#0b0b11",
+    card: "#16161f",
+    tx: "#f2ecdb",
+    ac: "#e0b84f",
     dark: true,
   },
 };
