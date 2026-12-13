@@ -66,7 +66,7 @@ export function DiceView() {
                 type="button"
                 onClick={() => add(n, 1)}
                 className={cn(
-                  "relative flex aspect-square flex-col items-center justify-center rounded-2xl border border-border bg-surface-high transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-95",
+                  "relative flex aspect-square flex-col items-center justify-center rounded-2xl border border-border bg-surface-high shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-90",
                   pool[n] && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                 )}
               >
@@ -82,12 +82,14 @@ export function DiceView() {
 
           <div className="mt-4 flex min-h-10 flex-wrap items-center gap-2">
             {poolKeys.length === 0 ? (
-              <span className="text-sm text-muted-foreground">Nenhum dado escolhido</span>
+              <span className="text-sm text-muted-foreground">
+                Toque nos dados para montar a rolagem
+              </span>
             ) : (
               poolKeys.map((n) => (
                 <span
                   key={n}
-                  className="flex items-center gap-1 rounded-full bg-primary-soft py-1 pl-3 pr-1 text-sm font-bold text-primary"
+                  className="animate-card-in flex items-center gap-1 rounded-full border border-primary/40 bg-primary-soft py-1 pl-3 pr-1 text-sm font-bold text-primary-bright"
                 >
                   {pool[n]}d{n}
                   <button
@@ -111,7 +113,7 @@ export function DiceView() {
             )}
           </div>
 
-          <div className="mt-3 flex items-center justify-between rounded-xl border border-border px-3 py-2">
+          <div className="mt-3 flex items-center justify-between rounded-2xl border border-border bg-surface-high px-4 py-2.5">
             <span className="font-semibold">Modificador</span>
             <div className="flex items-center gap-2">
               <Button
@@ -170,7 +172,7 @@ export function DiceView() {
             </Button>
           </div>
           <div
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-high px-4 py-2.5"
             data-tour="dice-advantage"
           >
             <span className="text-sm font-semibold">Dado de vantagem/desvantagem</span>
@@ -182,34 +184,46 @@ export function DiceView() {
             />
           </div>
           <div className="mt-2 grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
-            <Button variant="outline" onClick={() => show(rollAdvantage(1, mod, advantageDie))}>
-              <ArrowUpCircle className="text-success" /> Vantagem d{advantageDie}
+            <Button
+              variant="outline"
+              className="border-advantage/40 hover:border-advantage hover:bg-advantage/10"
+              onClick={() => show(rollAdvantage(1, mod, advantageDie))}
+            >
+              <ArrowUpCircle className="text-advantage" /> Vantagem d{advantageDie}
             </Button>
-            <Button variant="outline" onClick={() => show(rollAdvantage(-1, mod, advantageDie))}>
-              <ArrowDownCircle className="text-destructive" /> Desvantagem d{advantageDie}
+            <Button
+              variant="outline"
+              className="border-life/40 hover:border-life hover:bg-life/10"
+              onClick={() => show(rollAdvantage(-1, mod, advantageDie))}
+            >
+              <ArrowDownCircle className="text-life" /> Desvantagem d{advantageDie}
             </Button>
           </div>
 
           {last && (
             <div
               key={last.key}
-              className="mt-5 flex flex-col items-center gap-1 rounded-2xl bg-primary-soft py-5 text-center"
+              className="relative mt-5 flex flex-col items-center gap-1 overflow-hidden rounded-2xl border border-primary/40 bg-primary-soft py-6 text-center shadow-[var(--shadow-glow)]"
             >
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-10 left-1/2 size-40 -translate-x-1/2 rounded-full bg-arcane-soft blur-2xl"
+              />
               <span
                 className={cn(
-                  "numeral animate-roll-in text-6xl text-primary",
-                  last.crit === "max" && "text-success",
-                  last.crit === "min" && "animate-shake text-destructive",
+                  "numeral relative animate-roll-in text-7xl leading-none text-primary",
+                  last.crit === "max" && "text-advantage",
+                  last.crit === "min" && "animate-shake text-life",
                 )}
               >
                 {last.total}
               </span>
               {last.crit && (
-                <span className="eyebrow">
+                <span className="eyebrow relative">
                   {last.crit === "max" ? "Crítico!" : "Falha crítica"}
                 </span>
               )}
-              <span className="px-4 text-sm text-muted-foreground">{last.text}</span>
+              <span className="relative px-4 text-sm text-muted-foreground">{last.text}</span>
             </div>
           )}
         </section>
@@ -231,18 +245,26 @@ export function DiceView() {
             )}
           </div>
           {history.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              Sem rolagens ainda. Rolagens da ficha também aparecem aqui.
-            </p>
+            <div className="empty-state">
+              <span className="empty-icon">
+                <Dices className="size-5" />
+              </span>
+              <p className="font-display text-base font-semibold text-foreground">
+                Nenhuma rolagem ainda
+              </p>
+              <p className="max-w-xs text-sm">
+                Role um dado aqui ou um teste na ficha e o resultado fica guardado nesta lista.
+              </p>
+            </div>
           ) : (
             <ul className="divide-y divide-border">
               {history.map((h) => (
-                <li key={h.id} className="flex items-center gap-3 py-2">
+                <li key={h.id} className="animate-feed-in flex items-center gap-3 py-2.5">
                   <span
                     className={cn(
-                      "numeral grid h-9 min-w-11 place-items-center rounded-lg bg-muted px-2 text-lg",
-                      h.crit === "max" && "bg-success/15 text-success",
-                      h.crit === "min" && "bg-destructive/10 text-destructive",
+                      "numeral grid h-10 min-w-12 place-items-center rounded-xl border border-border bg-surface-high px-2 text-lg",
+                      h.crit === "max" && "border-advantage/50 bg-advantage/10 text-advantage",
+                      h.crit === "min" && "border-life/50 bg-life/10 text-life",
                     )}
                   >
                     {h.total}

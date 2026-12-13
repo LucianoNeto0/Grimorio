@@ -1,5 +1,5 @@
 import { useServerFn } from "@tanstack/react-start";
-import { Loader2, Sparkles, Wand2 } from "lucide-react";
+import { CircleAlert, Loader2, Sparkles, Wand2 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -222,8 +222,11 @@ export function AiDialog({
     <Dialog open={open} onOpenChange={(v) => !loading && onOpenChange(v)}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 font-display text-xl">
-            <Sparkles className="size-5 text-arcane" /> Criar personagem com IA
+          <DialogTitle className="flex items-center gap-2.5 font-display text-xl">
+            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--arcane)_55%,transparent)]">
+              <Sparkles className="size-5" />
+            </span>
+            Criar personagem com IA
           </DialogTitle>
           <DialogDescription>
             Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha. Sua
@@ -245,7 +248,7 @@ export function AiDialog({
                 onChange={(e) => setIdea(e.target.value)}
                 placeholder="Ex.: Quero lutar corpo a corpo. Que raça e classe você sugere?"
                 aria-describedby="ai-idea-help"
-                className="mt-1.5 min-h-24 rounded-xl"
+                className="mt-1.5 min-h-24 rounded-2xl bg-surface-high focus-visible:border-arcane focus-visible:ring-arcane/40"
               />
               <p id="ai-idea-help" className="mt-1 text-xs text-muted-foreground">
                 Uma pergunta ou um estilo de jogo já basta. Se você já escolheu nome, raça, classe
@@ -258,7 +261,10 @@ export function AiDialog({
                     type="button"
                     disabled={loading}
                     onClick={() => setIdea(i)}
-                    className="rounded-full border border-border bg-muted px-2.5 py-1 text-left text-xs text-muted-foreground transition-colors hover:border-primary/50 hover:text-foreground"
+                    className={cn(
+                      "rounded-full border border-border bg-muted px-2.5 py-1 text-left text-xs text-muted-foreground transition-all hover:border-arcane/60 hover:text-foreground active:scale-95",
+                      idea === i && "border-arcane bg-arcane-soft text-foreground",
+                    )}
                   >
                     {i}
                   </button>
@@ -283,10 +289,9 @@ export function AiDialog({
                       setRequestId(null);
                     }}
                     className={cn(
-                      "rounded-full border border-border px-3 py-1.5 text-sm font-semibold transition-colors",
-                      systemId === id
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "hover:border-primary/50",
+                      "rounded-full border border-border bg-surface-high px-3.5 py-2 text-sm font-semibold transition-all hover:border-arcane/60 active:scale-95",
+                      systemId === id &&
+                        "border-arcane bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--arcane)_55%,transparent)]",
                     )}
                   >
                     {SYSTEMS[id].label}
@@ -295,7 +300,7 @@ export function AiDialog({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-xl border border-border px-3 py-2">
+            <div className="flex items-center justify-between rounded-2xl border border-border bg-surface-high px-4 py-2.5">
               <span className="font-semibold">Nível</span>
               <div className="flex items-center gap-2">
                 <Button
@@ -321,8 +326,14 @@ export function AiDialog({
             </div>
 
             {error && (
-              <div className="space-y-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                <p>{error}</p>
+              <div
+                role="alert"
+                className="animate-feed-in space-y-2 rounded-2xl border border-life/40 bg-life/10 px-4 py-3 text-sm text-life"
+              >
+                <p className="flex items-start gap-2">
+                  <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                  <span>{error}</span>
+                </p>
                 {requestId && (
                   <p className="text-xs opacity-80">Código de diagnóstico: {requestId}</p>
                 )}
@@ -344,7 +355,7 @@ export function AiDialog({
             )}
 
             <Button
-              variant="hero"
+              variant="arcane"
               size="xl"
               className="w-full"
               disabled={loading || idea.trim().length < 3}
@@ -360,6 +371,23 @@ export function AiDialog({
                 </>
               )}
             </Button>
+            {loading && (
+              <div
+                aria-live="polite"
+                className="space-y-2 rounded-2xl border border-arcane/30 bg-arcane-soft/40 p-4"
+              >
+                <div className="h-4 w-2/5 animate-pulse rounded-full bg-arcane/30" />
+                <div className="h-3 w-4/5 animate-pulse rounded-full bg-arcane/20" />
+                <div className="grid grid-cols-6 gap-1.5 pt-1">
+                  {[0, 1, 2, 3, 4, 5].map((i) => (
+                    <div key={i} className="h-10 animate-pulse rounded-lg bg-arcane/20" />
+                  ))}
+                </div>
+                <p className="pt-1 text-xs text-muted-foreground">
+                  A IA está montando atributos, habilidades e história. Leva alguns segundos.
+                </p>
+              </div>
+            )}
             {hasLocalCatalog && (
               <div className="space-y-3">
                 <Button
@@ -387,7 +415,7 @@ export function AiDialog({
                     <label className="block space-y-1 text-sm">
                       <span>Nome do personagem (opcional)</span>
                       <input
-                        className="w-full rounded-lg border border-border bg-background px-3 py-2"
+                        className="w-full rounded-xl border border-border bg-surface-high px-3 py-2 outline-none transition-colors focus:border-arcane"
                         maxLength={40}
                         value={starterName}
                         onChange={(event) => setStarterName(event.target.value)}
@@ -398,7 +426,7 @@ export function AiDialog({
                         <label className="block space-y-1 text-sm">
                           <span>Raça do personagem</span>
                           <select
-                            className="w-full rounded-lg border border-border bg-background px-3 py-2"
+                            className="w-full rounded-xl border border-border bg-surface-high px-3 py-2 outline-none transition-colors focus:border-arcane"
                             value={raceName}
                             onChange={(event) => setRaceName(event.target.value)}
                           >
@@ -441,20 +469,22 @@ export function AiDialog({
                     {matchingCards.map((starter) => (
                       <div
                         key={starter.id}
-                        className="space-y-2 rounded-xl border border-border bg-surface-high p-3 text-sm"
+                        className="space-y-2 rounded-2xl border border-border bg-surface-high p-3.5 text-sm shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
                       >
                         <div>
-                          <p className="font-semibold">
+                          <p className="font-display text-base font-semibold">
                             {starter.race} · {starter.characterClass}
                           </p>
-                          <p className="text-xs text-primary">{starter.playStyle}</p>
+                          <p className="mt-1">
+                            <span className="tag">{starter.playStyle}</span>
+                          </p>
                         </div>
                         <p className="text-muted-foreground">{starter.pitch}</p>
                         {starter.skillChoices && (
                           <label className="flex items-center gap-2">
                             <span>Perícia da classe</span>
                             <select
-                              className="rounded-lg border border-border bg-background p-1"
+                              className="rounded-lg border border-border bg-surface-high p-1 outline-none focus:border-arcane"
                               value={starterSkills[starter.id] ?? starter.skillChoices[0]}
                               onChange={(event) =>
                                 setStarterSkills({
@@ -508,9 +538,15 @@ export function AiDialog({
             )}
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-muted/60 p-4">
-              <p className="font-display text-2xl font-semibold">{result.character.nome}</p>
+          <div className="animate-rise-in space-y-4">
+            <div className="relative overflow-hidden rounded-2xl border border-arcane/30 bg-muted/60 p-4">
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-arcane-soft blur-2xl"
+              />
+              <p className="relative font-display text-2xl font-semibold">
+                {result.character.nome}
+              </p>
               {result.character.systemId && (
                 <p className="text-sm text-muted-foreground">
                   {SYSTEMS[result.character.systemId].label}
@@ -527,11 +563,14 @@ export function AiDialog({
                   .filter(Boolean)
                   .join(" · ")}
               </p>
-              <div className="mt-3 grid grid-cols-6 gap-1.5">
+              <div className="relative mt-3 grid grid-cols-6 gap-1.5">
                 {result.character.atributos.slice(0, 6).map((a) => (
-                  <div key={a.nome} className="rounded-lg bg-surface-high py-1.5 text-center">
+                  <div
+                    key={a.nome}
+                    className="rounded-xl border border-border bg-surface-high py-1.5 text-center"
+                  >
                     <div className="eyebrow text-[10px]">{a.nome}</div>
-                    <div className="numeral text-lg">{a.valor}</div>
+                    <div className="numeral text-lg text-primary">{a.valor}</div>
                   </div>
                 ))}
               </div>

@@ -70,7 +70,13 @@ export function SheetView() {
       </div>
 
       {sheet.secs.map((s, i) => (
-        <SectionCard key={s.id} section={s} index={i} />
+        <div
+          key={s.id}
+          className="animate-rise-in"
+          style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}
+        >
+          <SectionCard section={s} index={i} />
+        </div>
       ))}
 
       <Dialog open={addSectionOpen} onOpenChange={setAddSectionOpen}>
@@ -86,7 +92,7 @@ export function SheetView() {
               <Button
                 key={type}
                 variant="tile"
-                className="h-16 flex-col gap-1"
+                className="h-20 flex-col gap-1.5"
                 onClick={() => {
                   const section = newSection(type);
                   update((d) => void d.secs.push(section));
@@ -98,7 +104,9 @@ export function SheetView() {
                   );
                 }}
               >
-                <Icon className="text-primary" />
+                <span className="grid size-9 place-items-center rounded-full bg-primary-soft text-primary">
+                  <Icon />
+                </span>
                 {label}
               </Button>
             ))}
@@ -109,7 +117,7 @@ export function SheetView() {
       <Button
         size="icon"
         variant="hero"
-        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-20 size-12 rounded-full shadow-[var(--shadow-glow)] md:bottom-6"
+        className="fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] right-4 z-20 size-12 rounded-full shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-90 md:bottom-6"
         data-tour="add-section"
         aria-label="Adicionar seção à ficha"
         title="Adicionar seção"
@@ -183,8 +191,12 @@ function IdentityFields() {
           : null;
 
   return (
-    <section className="panel relative overflow-hidden p-4 sm:p-5">
+    <section className="panel relative overflow-hidden p-4 ring-1 ring-primary/20 sm:p-5">
       <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-arcane-soft blur-2xl" />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
+      />
       <div className="relative flex flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:items-start sm:gap-6">
         <Portrait />
         <div className="min-w-0 flex-1">
@@ -202,7 +214,7 @@ function IdentityFields() {
               </Button>
             )}
           </div>
-          <h1 className="mb-3 truncate text-[1.625rem] font-bold leading-tight sm:text-[1.875rem]">
+          <h1 className="mb-3 truncate text-[1.75rem] font-bold leading-tight sm:text-[2rem]">
             {fields[0]?.v.trim() || "Sem nome"}
           </h1>
           <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
