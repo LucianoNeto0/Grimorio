@@ -22,7 +22,8 @@ const ABLY_BASE = "https://main.realtime.ably.net";
 
 function ablyKey() {
   const key = process.env["ABLY_API_KEY"]?.trim();
-  if (!key || !key.includes(":")) throw Error();
+  if (!key || !key.includes(":"))
+    throw Error("ABLY_API_KEY ausente ou fora do formato esperado no servidor.");
   return key;
 }
 
@@ -37,6 +38,20 @@ async function ably(path: string, init: RequestInit = {}) {
       ...init.headers,
     },
   });
+  if (!response.ok) {
+    // O detalhe vai só para o log do servidor, sem chave nem código da sala,
+    // para a causa aparecer nos logs da Vercel em vez de sumir no erro genérico.
+    const body = await response.text().catch(() => "");
+    let detail = body.slice(0, 300);
+    try {
+      const parsed = JSON.parse(body) as { error?: { code?: number; message?: string } };
+      if (parsed.error) detail = `código ${parsed.error.code}: ${parsed.error.message}`;
+    } catch {
+      // Corpo não JSON: fica o trecho bruto acima.
+    }
+    const operation = path.includes("/presence") ? "consulta de presença" : "publicação";
+    throw Error(`Ably recusou a ${operation} (HTTP ${response.status}): ${detail}`);
+  }
   return response;
 }
 
@@ -44,9 +59,8 @@ async function ably(path: string, init: RequestInit = {}) {
 // Nada da sala é guardado no servidor nem no Upstash.
 async function presence(channel: string): Promise<PresenceItem[]> {
   const response = await ably("/channels/" + encodeURIComponent(channel) + "/presence?limit=100");
-  if (!response.ok) throw Error();
   const data = await readBoundedJson(response, 256 * 1024);
-  if (!Array.isArray(data)) throw Error();
+  if (!Array.isArray(data)) throw Error("Resposta de presença do Ably fora do formato esperado.");
   const items: PresenceItem[] = [];
   for (const raw of data) {
     if (!raw || typeof raw !== "object") continue;
@@ -68,7 +82,7 @@ function safeParse(value: string) {
 }
 
 async function publish(channel: string, event: RoomEvent) {
-  const response = await ably("/channels/" + encodeURIComponent(channel) + "/messages", {
+  await ably("/channels/" + encodeURIComponent(channel) + "/messages", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
@@ -76,7 +90,6 @@ async function publish(channel: string, event: RoomEvent) {
     },
     body: JSON.stringify({ name: "room", data: event }),
   });
-  if (!response.ok) throw Error();
 }
 
 // Limite de abuso em memória por instância. Não é estado da sala e não usa
@@ -200,7 +213,8 @@ export async function roomApi(request: Request) {
         return Response.json({ ok: true, action: "roll" } satisfies Reply);
       }
     }
-  } catch {
+  } catch (cause) {
+    console.error("[sala]", cause instanceof Error ? cause.message : cause);
     return error("Serviço de salas indisponível. Tente novamente em instantes.");
   }
 }
