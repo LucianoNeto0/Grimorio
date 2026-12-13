@@ -572,7 +572,7 @@ function Table({
   };
   const roomTitle = state.name.trim() || DEFAULT_ROOM_NAME;
   return (
-    <div className="fixed inset-0 z-40 bg-background text-foreground">
+    <div className="room-open fixed inset-0 z-40 h-dvh bg-background text-foreground">
       <Embers />
       <div className="relative z-10 mx-auto flex h-dvh max-w-3xl flex-col gap-2 overflow-y-auto overscroll-none px-2 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
         <div className="panel flex shrink-0 items-center gap-2 p-3">
