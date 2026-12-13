@@ -341,16 +341,13 @@ function BarSection({
                 </span>
               </div>
             )}
-            <div className="h-5 overflow-hidden rounded-full bg-muted shadow-inner ring-1 ring-border">
+            <div className="h-5 rounded-full bg-muted shadow-inner ring-1 ring-border">
               <div
                 className="bar-gloss h-full rounded-full transition-[width] duration-300 ease-out"
                 style={{
                   width: `${pct}%`,
                   background: `linear-gradient(90deg, ${r.c}, color-mix(in oklab, ${r.c} 70%, var(--card)))`,
-                  boxShadow:
-                    pct >= 100
-                      ? `0 0 12px color-mix(in oklab, ${r.c} 65%, transparent)`
-                      : undefined,
+                  ["--bar-color" as string]: r.c,
                 }}
               />
             </div>
