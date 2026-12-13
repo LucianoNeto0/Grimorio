@@ -51,7 +51,7 @@ export function SheetView() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         {aiEnabled && (
-          <Button variant="hero" onClick={() => setAiOpen(true)}>
+          <Button variant="arcane" onClick={() => setAiOpen(true)}>
             <Sparkles /> Criar com IA
           </Button>
         )}
@@ -184,7 +184,7 @@ function IdentityFields() {
 
   return (
     <section className="panel relative overflow-hidden p-4 sm:p-5">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-primary-soft blur-2xl" />
+      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-arcane-soft blur-2xl" />
       <div className="relative flex flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:items-start sm:gap-6">
         <Portrait />
         <div className="min-w-0 flex-1">
@@ -202,7 +202,7 @@ function IdentityFields() {
               </Button>
             )}
           </div>
-          <h1 className="mb-3 truncate text-2xl font-semibold sm:text-3xl">
+          <h1 className="mb-3 truncate text-[1.625rem] font-bold leading-tight sm:text-[1.875rem]">
             {fields[0]?.v.trim() || "Sem nome"}
           </h1>
           <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">

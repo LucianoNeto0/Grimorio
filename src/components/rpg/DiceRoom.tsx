@@ -10,7 +10,8 @@ import type { JoinedRoom, Profile, Roll } from "@/lib/rpg/room";
 import { sendRoom, useRoom } from "@/lib/rpg/useRoom";
 import { Avatar, CardPicker, ExpandedCard, Hand, type Card } from "./RoomHand";
 
-const field = "min-w-0 rounded-lg border border-input bg-card p-2 text-sm";
+const field =
+  "min-w-0 rounded-lg border border-input bg-surface-high p-2 text-sm outline-none focus:border-primary";
 type Joined = JoinedRoom;
 function getHand(cards: Card[], ids: string[]) {
   return ids.flatMap((id) => cards.filter((c) => c.id === id));
@@ -191,7 +192,7 @@ export default function DiceRoom() {
             </div>
             <CardPicker cards={cards} ids={ids} select={setIds} />
             {error && (
-              <p role="alert" className="text-sm text-primary">
+              <p role="alert" className="text-sm font-semibold text-destructive">
                 {error}
               </p>
             )}
@@ -395,7 +396,7 @@ function Table({
                     {e.result.critical ? " · Crítico!" : ""}
                   </p>
                 </div>
-                <span className="numeral text-2xl">{e.result.total}</span>
+                <span className="numeral text-2xl text-primary">{e.result.total}</span>
               </div>
             ),
           )}
@@ -460,9 +461,9 @@ function Table({
         <div className="grid grid-cols-7 gap-1">
           {DICE.map((d) => (
             <Button
-              className="px-0"
+              className="numeral px-0 text-base"
               size="sm"
-              variant="hero"
+              variant="outline"
               key={d}
               disabled={!connected || switching}
               onClick={() => void roll(d)}

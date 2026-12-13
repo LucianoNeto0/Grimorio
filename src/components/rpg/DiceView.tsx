@@ -59,7 +59,10 @@ export function DiceView() {
               key={n}
               type="button"
               onClick={() => add(n, 1)}
-              className="relative flex aspect-square flex-col items-center justify-center rounded-2xl border border-border bg-background/50 transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-95"
+              className={cn(
+                "relative flex aspect-square flex-col items-center justify-center rounded-2xl border border-border bg-surface-high transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-95",
+                pool[n] && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
+              )}
             >
               <span className="numeral text-xl sm:text-2xl">d{n}</span>
               {pool[n] ? (

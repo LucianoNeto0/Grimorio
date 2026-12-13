@@ -89,7 +89,7 @@ export function PresetsView() {
       />
 
       {activePreset && (
-        <section className="panel flex flex-wrap items-center gap-3 p-4">
+        <section className="panel flex flex-wrap items-center gap-3 border-primary p-4 shadow-[var(--shadow-glow)]">
           <div className="min-w-0 flex-1">
             <p className="eyebrow">Em uso agora</p>
             <p className="truncate font-display text-lg font-semibold">{activePreset.name}</p>
@@ -148,10 +148,10 @@ export function PresetsView() {
                   key={p.id}
                   className={cn(
                     "flex min-w-0 items-center gap-3 rounded-xl border border-border p-3",
-                    on && "border-primary bg-primary-soft",
+                    on && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                   )}
                 >
-                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl bg-muted text-muted-foreground">
+                  <span className="grid size-12 shrink-0 place-items-center overflow-hidden rounded-full bg-muted text-muted-foreground">
                     {isLocalRasterImage(p.data.photo) ? (
                       <img src={p.data.photo} alt="" className="size-full object-cover" />
                     ) : (

@@ -223,7 +223,7 @@ export function AiDialog({
       <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 font-display text-xl">
-            <Sparkles className="size-5 text-primary" /> Criar personagem com IA
+            <Sparkles className="size-5 text-arcane" /> Criar personagem com IA
           </DialogTitle>
           <DialogDescription>
             Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha. Sua
@@ -441,7 +441,7 @@ export function AiDialog({
                     {matchingCards.map((starter) => (
                       <div
                         key={starter.id}
-                        className="space-y-2 rounded-xl border border-border bg-card p-3 text-sm"
+                        className="space-y-2 rounded-xl border border-border bg-surface-high p-3 text-sm"
                       >
                         <div>
                           <p className="font-semibold">
@@ -529,7 +529,7 @@ export function AiDialog({
               </p>
               <div className="mt-3 grid grid-cols-6 gap-1.5">
                 {result.character.atributos.slice(0, 6).map((a) => (
-                  <div key={a.nome} className="rounded-lg bg-card py-1.5 text-center">
+                  <div key={a.nome} className="rounded-lg bg-surface-high py-1.5 text-center">
                     <div className="eyebrow text-[10px]">{a.nome}</div>
                     <div className="numeral text-lg">{a.valor}</div>
                   </div>
@@ -538,10 +538,7 @@ export function AiDialog({
               {result.character.habilidades.length > 0 && (
                 <div className="mt-3 flex flex-wrap gap-1.5">
                   {result.character.habilidades.slice(0, 6).map((h) => (
-                    <span
-                      key={h.nome}
-                      className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-semibold text-primary"
-                    >
+                    <span key={h.nome} className="tag">
                       {h.nome}
                     </span>
                   ))}
@@ -619,7 +616,7 @@ export function AiDialog({
             {guide && (
               <section
                 aria-labelledby="creation-guide-title"
-                className="space-y-3 rounded-xl border border-border bg-card p-4 text-sm"
+                className="space-y-3 rounded-xl border border-border bg-surface-high p-4 text-sm"
               >
                 <div>
                   <h3 id="creation-guide-title" className="font-semibold">

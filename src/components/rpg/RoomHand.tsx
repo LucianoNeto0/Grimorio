@@ -81,7 +81,7 @@ export function Hand({ cards, open }: { cards: Card[]; open: (c: Card) => void }
             <Avatar name={card.name} photo={card.sheet.photo} />
             <strong className="max-w-full truncate">{card.name}</strong>
             {hp && (
-              <span className="max-w-full truncate text-primary">
+              <span className="max-w-full truncate font-semibold text-life">
                 ♥ {hp.v}/{hp.max}
               </span>
             )}
@@ -131,7 +131,7 @@ export function ExpandedCard({
             <strong className="min-w-0 flex-1 truncate">{card.name}</strong>
             <select
               aria-label="Visual da ficha"
-              className="max-w-32 rounded-lg border bg-card p-2 text-xs"
+              className="max-w-32 rounded-lg border border-input bg-surface-high p-2 text-xs outline-none focus:border-primary"
               value=""
               onChange={(e) => {
                 const value = e.target.value;
@@ -183,7 +183,7 @@ export function ExpandedCard({
               max="99999999"
               value={xp}
               onChange={(e) => setXp(e.target.value)}
-              className="w-24 rounded-lg border bg-card p-2"
+              className="w-24 rounded-lg border border-input bg-surface-high p-2 outline-none focus:border-primary"
             />
             <Button variant="soft" size="sm">
               <Plus /> Somar XP

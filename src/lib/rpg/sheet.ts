@@ -26,7 +26,7 @@ export const uid = () => Math.random().toString(36).slice(2, 10);
 
 export const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
 
-export const BAR_COLORS = ["#c0392b", "#2e6fd0", "#2e9e5b", "#d4a017", "#8e44ad", "#e67e22"];
+export const BAR_COLORS = ["#e5484d", "#2dd4bf", "#2e9e5b", "#d4a017", "#8e44ad", "#e67e22"];
 
 export function baseSheet(): Sheet {
   return {
@@ -38,8 +38,8 @@ export function baseSheet(): Sheet {
         t: "Barras",
         type: "bar",
         rows: [
-          { id: uid(), l: "Vida", v: 10, max: 10, c: "#c0392b" },
-          { id: uid(), l: "Mana", v: 10, max: 10, c: "#2e6fd0" },
+          { id: uid(), l: "Vida", v: 10, max: 10, c: "#e5484d" },
+          { id: uid(), l: "Mana", v: 10, max: 10, c: "#2dd4bf" },
         ],
       },
       {

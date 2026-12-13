@@ -12,11 +12,14 @@ const buttonVariants = cva(
         default: "bg-primary text-primary-foreground shadow hover:bg-primary/90",
         destructive: "bg-destructive text-destructive-foreground shadow-sm hover:bg-destructive/90",
         outline:
-          "border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
+          "border border-border bg-surface-high text-foreground shadow-sm hover:border-primary/50 hover:bg-accent hover:text-accent-foreground",
+        secondary:
+          "border border-border bg-secondary text-secondary-foreground shadow-sm hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
-        hero: "bg-[image:var(--gradient-primary)] text-primary-foreground shadow-[var(--shadow-glow)] hover:brightness-110 active:scale-[0.98] transition-all",
+        hero: "bg-primary text-primary-foreground shadow-[var(--shadow-glow)] hover:brightness-110 active:scale-[0.98] transition-all",
+        arcane:
+          "bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--arcane)_55%,transparent)] hover:brightness-110 active:scale-[0.98] transition-all",
         soft: "bg-primary-soft text-primary hover:bg-primary/20",
         tile: "bg-card border border-border text-foreground shadow-[var(--shadow-card)] hover:border-primary/50 hover:-translate-y-0.5 active:translate-y-0 transition-all",
       },
