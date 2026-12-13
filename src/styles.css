@@ -499,36 +499,53 @@
         transparent
       );
 }
-.bar-gloss::before {
-  --bubble-tile-height: 44px;
+.bar-gloss::before,
+.bar-gloss::after {
   content: "";
   position: absolute;
-  inset: 0 0 calc(-1 * var(--bubble-tile-height));
+  inset: 0 -3px calc(-1 * var(--bubble-tile-height));
   opacity: calc(0.25 + var(--bar-gloss, 0.6) * 0.75);
-  background-image:
-    radial-gradient(circle at 12% 78%, rgb(255 255 255 / 0.5) 0 2px, transparent 3px),
-    radial-gradient(circle at 28% 42%, rgb(255 255 255 / 0.4) 0 3px, transparent 4px),
-    radial-gradient(circle at 45% 85%, rgb(255 255 255 / 0.45) 0 2px, transparent 3px),
-    radial-gradient(circle at 61% 30%, rgb(255 255 255 / 0.35) 0 4px, transparent 5px),
-    radial-gradient(circle at 76% 66%, rgb(255 255 255 / 0.5) 0 2px, transparent 3px),
-    radial-gradient(circle at 90% 48%, rgb(255 255 255 / 0.4) 0 3px, transparent 4px),
-    radial-gradient(circle at 20% 12%, rgb(255 255 255 / 0.35) 0 2px, transparent 3px),
-    radial-gradient(circle at 54% 58%, rgb(255 255 255 / 0.3) 0 2px, transparent 3px),
-    radial-gradient(circle at 83% 92%, rgb(255 255 255 / 0.45) 0 3px, transparent 4px);
-  background-size: 180px var(--bubble-tile-height);
-  animation: bar-bubbles 6.4s linear infinite;
+  background-size: var(--bubble-tile-width) var(--bubble-tile-height);
+  animation: bar-bubbles var(--bubble-duration) linear infinite;
   pointer-events: none;
+}
+.bar-gloss::before {
+  --bubble-tile-width: 143px;
+  --bubble-tile-height: 37px;
+  --bubble-duration: 7.4s;
+  --bubble-drift: 1px;
+  background-image:
+    radial-gradient(circle at 12% 78%, #fff6 0.8px, transparent 1.6px),
+    radial-gradient(circle at 28% 42%, #fff5 1px, transparent 2px),
+    radial-gradient(circle at 45% 85%, #fff4 0.7px, transparent 1.5px),
+    radial-gradient(circle at 76% 66%, #fff6 1px, transparent 2px),
+    radial-gradient(circle at 90% 18%, #fff5 0.8px, transparent 1.6px);
+}
+.bar-gloss::after {
+  --bubble-tile-width: 197px;
+  --bubble-tile-height: 47px;
+  --bubble-duration: 5.8s;
+  --bubble-drift: -2px;
+  animation-delay: -2.1s;
+  background-image:
+    radial-gradient(circle at 20% 15%, #fff2 0.8px, #fff7 1.6px, transparent 2.6px),
+    radial-gradient(circle at 54% 58%, #fff1 1.4px, #fff6 2.4px, transparent 3.5px),
+    radial-gradient(circle at 83% 90%, #fff2 1px, #fff7 1.8px, transparent 2.8px);
 }
 @keyframes bar-bubbles {
   0% {
     transform: translateY(0);
+  }
+  50% {
+    transform: translate(var(--bubble-drift), calc(-0.5 * var(--bubble-tile-height)));
   }
   100% {
     transform: translateY(calc(-1 * var(--bubble-tile-height)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bar-gloss::before {
+  .bar-gloss::before,
+  .bar-gloss::after {
     animation: none;
   }
 }
