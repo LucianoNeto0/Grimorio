@@ -73,6 +73,16 @@ UPSTASH_REDIS_REST_KV_REST_API_TOKEN
 
 O limite padrão é de 2 gerações por IP a cada 10 minutos, 5 gerações por IP em 24 horas e 15 gerações globais em 24 horas. O teto global pode ser ajustado com `AI_GLOBAL_DAILY_LIMIT`. Em produção, se o Redis não estiver configurado ou estiver indisponível, as chamadas de IA são bloqueadas.
 
+## Sala de dados na web
+
+Em **Dados**, crie uma sala ou entre pelo código de seis caracteres. Toque no código para copiar o link. O grupo pode ter até 15 pessoas, cada uma com até cinco personagens locais. A primeira ficha selecionada define o perfil. Abrir outro card troca o personagem usado nos testes. As edições salvam automaticamente no aparelho, inclusive na cópia salva do personagem ativo. Faça um backup antes de jogar com uma ficha importante.
+
+A mesa rola de 1 a 30 dados do mesmo tipo. Vantagem e desvantagem usam dois dados e conservam o maior ou menor. O servidor calcula o resultado. O grupo recebe os valores, o modificador e o total. O feed mantém até 300 eventos em memória por participante, sem recuperação de mensagens anteriores à entrada ou durante uma queda.
+
+O endpoint web `POST /api/sala` usa a configuração REST do Upstash descrita acima. A coordenação entre instâncias usa chaves temporárias isoladas por ambiente. O Redis guarda limite, verificador de senha, identificadores, ordem de entrada, apelidos, nomes de personagens e miniaturas. As fichas completas, chat e rolagens ficam fora dessas chaves. A última saída explícita remove a sala. Em quedas, a presença vence após 75 segundos sem sinal, verificado a cada 20 segundos pelos clientes. Quem volta depois da sucessão entra no fim da fila se houver vaga. O código e a senha permitem novo ingresso mesmo após expulsão.
+
+Com `ABLY_API_KEY` definida somente no servidor, use uma chave com permissão de publicar e assinar canais e mantenha o histórico persistente desativado. O servidor emite JWTs de cinco minutos restritos à leitura de um canal. Sem essa variável, o servidor encaminha o Pub/Sub do Upstash por SSE. Esse modo mantém uma requisição aberta por participante e consome a cota do Upstash também usada pela IA. Confira a duração das funções e o consumo na Vercel antes de ampliar o uso. Em desenvolvimento e Preview, use credenciais separadas de produção.
+
 ## Geração com IA e perfis de RPG
 
 A geração usa a Groq com `GROQ_API_KEY` e `GROQ_MODEL` no servidor. Use um modelo compatível com JSON Schema estrito, como `openai/gpt-oss-120b`. O servidor repete falhas transitórias dentro de um prazo global e usa um circuit breaker por instância. Quando a geração falha, a interface oferece uma ficha básica como ação explícita.

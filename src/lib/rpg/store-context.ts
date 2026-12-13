@@ -20,6 +20,8 @@ export function prependRollHistory(history: HistoryEntry[], entry: HistoryEntry)
 }
 
 export type RpgStore = {
+  roomCheck?: (test: string, sides: number, mod: number) => void;
+  updateCharacter: (id: string, fn: (draft: Sheet) => void) => void;
   ready: boolean;
   sheet: Sheet;
   /** Mutate a draft of the sheet; the result is saved locally right away. */

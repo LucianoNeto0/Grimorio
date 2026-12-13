@@ -115,6 +115,26 @@ function HelpView() {
         </ul>
       </GuideSection>
 
+      {import.meta.env.VITE_ENABLE_ROOMS && (
+        <GuideSection icon={Users} title="Sala de dados online">
+          <p>
+            Em Dados, crie uma sala para até 15 pessoas ou entre por código. Escolha um apelido e
+            até cinco fichas. Toque no código para copiar o convite. Quem abriu a sala pode trocar a
+            senha e remover participantes na engrenagem.
+          </p>
+          <p className="mt-2">
+            Toque num card para usar esse personagem, fazer testes, editar a ficha ou somar XP. As
+            edições atualizam a ficha neste aparelho automaticamente. Em Suas fichas, ajuste quais
+            cards ficam na mão.
+          </p>
+          <p className="mt-2">
+            O grupo vê apelido, nomes dos personagens, miniatura do personagem em uso, mensagens e
+            rolagens. Evite dados pessoais. O histórico só fica na memória da sessão. Se o mestre
+            sair, o próximo na ordem de entrada assume.
+          </p>
+        </GuideSection>
+      )}
+
       <GuideSection icon={Users} title="Personagens e modelos">
         <ul className="list-disc space-y-2 pl-5">
           <li>

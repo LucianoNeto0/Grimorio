@@ -4,6 +4,7 @@ import process from "node:process";
 
 const root = resolve(process.argv[2] || "dist/mobile/client");
 const identifiers = [
+  /ABLY_API_KEY/i,
   /GEMINI_API_KEY/i,
   /GROQ_API_KEY/i,
   /NVIDIA_API_KEY/i,
@@ -20,6 +21,7 @@ const forbidden = [
   /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/,
 ];
 const configuredSecrets = [
+  "ABLY_API_KEY",
   "GROQ_API_KEY",
   "GEMINI_API_KEY",
   "NVIDIA_API_KEY",

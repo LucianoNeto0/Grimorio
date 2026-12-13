@@ -11,6 +11,7 @@ export default defineConfig(({ mode }) => {
 
   return {
     define: {
+      "import.meta.env.VITE_ENABLE_ROOMS": JSON.stringify(!isApkBuild),
       "import.meta.env.VITE_ENABLE_AI": JSON.stringify(isApkBuild ? "false" : "true"),
       "import.meta.env.VITE_ENABLE_WEB_ANALYTICS": JSON.stringify(
         !isApkBuild && process.env["VERCEL_ENV"] === "production",

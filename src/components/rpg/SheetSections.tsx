@@ -362,7 +362,7 @@ function NumSection({
   edit: boolean;
   change: SectionChange;
 }) {
-  const { pushRoll } = useRpg();
+  const { pushRoll, roomCheck } = useRpg();
   // Short labels (FOR, DES…) read best as tiles; longer ones as a list.
   const tiles = !edit && section.rows.length > 0 && section.rows.every((r) => r.l.length <= 4);
 
@@ -383,6 +383,7 @@ function NumSection({
   const roll = (row: NumRow) => {
     const bonus = modifier(row);
     if (bonus === null) return;
+    if (roomCheck) return roomCheck(row.l || "Teste", row.die ?? 20, bonus);
     const r = rollCheck(row.l || "Teste", bonus, row.die ?? 20);
     pushRoll(r);
     showRoll(r);

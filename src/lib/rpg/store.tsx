@@ -75,6 +75,20 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     return true;
   }, []);
 
+  const updateCharacter = useCallback(
+    (id: string, fn: (draft: Sheet) => void) => {
+      const preset = presetsRef.current.find((p) => p.id === id);
+      if (!preset) return;
+      const next = clone(activeId === id ? sheetRef.current : preset.data);
+      fn(next);
+      const saved = setPresets((list) =>
+        list.map((p) => (p.id === id ? { ...p, data: next, updatedAt: Date.now() } : p)),
+      );
+      if (saved && activeId === id) commit(next);
+    },
+    [activeId, commit, setPresets],
+  );
+
   const setActiveId = useCallback((id: string | null) => {
     setActiveIdState(id);
     save(KEYS.active, id);
@@ -133,6 +147,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       sheet,
       update,
       replaceSheet: commit,
+      updateCharacter,
       presets,
       setPresets,
       activeId,
@@ -154,6 +169,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       sheet,
       update,
       commit,
+      updateCharacter,
       presets,
       setPresets,
       activeId,

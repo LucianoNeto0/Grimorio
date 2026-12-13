@@ -130,6 +130,12 @@ export function OnboardingTour() {
   useEffect(() => {
     if (!ready || checkedInitialState.current) return;
     checkedInitialState.current = true;
+    if (
+      import.meta.env.VITE_ENABLE_ROOMS &&
+      window.location.pathname === "/dados" &&
+      new URLSearchParams(window.location.search).has("sala")
+    )
+      return;
     if (!load(KEYS.onboarding, false) && !hasStoredValue(KEYS.sheet)) setOpen(true);
   }, [ready]);
 

@@ -1,5 +1,5 @@
 import { ArrowDownCircle, ArrowUpCircle, Dices, Minus, Plus, RotateCcw } from "lucide-react";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { cn } from "@/lib/utils";
 import { PageTitle } from "./AppShell";
 import { ConfirmButton } from "./ConfirmButton";
 import { DiePicker } from "./DiePicker";
+
+const DiceRoom = import.meta.env.VITE_ENABLE_ROOMS ? lazy(() => import("./DiceRoom")) : null;
 
 export function DiceView() {
   const { history, pushRoll, clearHistory } = useRpg();
@@ -45,6 +47,11 @@ export function DiceView() {
         subtitle="Toque nos dados para montar a rolagem. Misture tipos à vontade."
       />
 
+      {DiceRoom && (
+        <Suspense fallback={null}>
+          <DiceRoom />
+        </Suspense>
+      )}
       <section className="panel p-4 sm:p-5">
         <div className="grid grid-cols-4 gap-2 sm:grid-cols-7" data-tour="dice-builder">
           {DICE.map((n) => (

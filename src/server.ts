@@ -41,7 +41,8 @@ function safeFailure(isRpc: boolean, status = 500) {
 // Hosting handles response compression. Keep the response stream uncompressed here.
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
-    const rpc = isServerFunction(request);
+    const room = new URL(request.url).pathname === "/api/sala";
+    const rpc = room || isServerFunction(request);
     const nonce =
       import.meta.env.PROD && import.meta.env.VITE_ENABLE_AI === "true" && !rpc
         ? randomBytes(18).toString("base64")
@@ -53,6 +54,10 @@ export default {
           ? attachCspNonce(request, nonce)
           : request;
       if (guarded instanceof Response) return protectResponse(guarded, undefined, true);
+      if (room) {
+        const { roomApi } = await import("./lib/server/room-api");
+        return protectResponse(await roomApi(guarded), undefined, true);
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(guarded, env, ctx);
       if (response.status >= 500) {

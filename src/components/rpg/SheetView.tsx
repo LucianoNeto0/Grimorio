@@ -39,13 +39,13 @@ const NEW_SECTIONS: { type: SectionType; label: string; icon: typeof Hash }[] = 
 ];
 
 export function SheetView() {
-  const { ready, sheet, update, activePreset } = useRpg();
+  const { ready, sheet, update, activePreset, roomCheck } = useRpg();
   const [aiOpen, setAiOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
 
   if (!ready) return <Loading />;
 
-  const aiEnabled = import.meta.env.VITE_ENABLE_AI === "true";
+  const aiEnabled = !roomCheck && import.meta.env.VITE_ENABLE_AI === "true";
 
   return (
     <div className="space-y-4">
@@ -55,7 +55,7 @@ export function SheetView() {
             <Sparkles /> Criar com IA
           </Button>
         )}
-        {!activePreset && (
+        {!roomCheck && !activePreset && (
           <Link
             to="/personagens"
             className="ml-auto text-xs font-semibold text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
