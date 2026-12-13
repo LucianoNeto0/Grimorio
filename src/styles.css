@@ -485,7 +485,7 @@
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.85;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .room-embers {
@@ -501,8 +501,8 @@
   position: absolute;
   bottom: -2dvh;
   border-radius: 9999px;
-  background: radial-gradient(circle, #ffe3a3 0%, #f5a623 55%, transparent 72%);
-  box-shadow: 0 0 6px 1px rgb(245 166 35 / 0.55);
+  background: radial-gradient(circle, #ffd27a 0%, #e07b1f 55%, transparent 72%);
+  box-shadow: 0 0 8px 2px rgb(224 123 31 / 0.6);
   opacity: 0;
   animation-name: ember-rise;
   animation-timing-function: linear;
