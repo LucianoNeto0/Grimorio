@@ -23,7 +23,7 @@
   },
   "dependencies": {
     "@ably/pubsub-device": "^3.4.0",
-    "@capacitor/android": "^8.6.3",
+    "@capacitor/android": "^9.1.1",
     "@capacitor/core": "^8.6.2",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-label": "^2.1.8",
