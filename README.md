@@ -31,7 +31,8 @@ A configuração `vite.config.ts` diferencia os alvos de build. O build web mant
 - Tailwind CSS e Radix UI.
 - Groq com saída JSON estruturada.
 - Zod para validação de entrada e resposta.
-- Redis REST/Upstash para rate limiting.
+- Redis REST/Upstash somente para o rate limiting da IA.
+- Ably Pub/Sub para presença, chat e rolagens da sala de dados.
 - Capacitor para empacotamento Android.
 - Vitest, Testing Library, ESLint e Prettier.
 
@@ -77,11 +78,13 @@ O limite padrão é de 2 gerações por IP a cada 10 minutos, 5 gerações por I
 
 Em **Dados**, crie uma sala ou entre pelo código de seis caracteres. Toque no código para copiar o link. O grupo pode ter até 15 pessoas, cada uma com até cinco personagens locais. A primeira ficha selecionada define o perfil. Abrir outro card troca o personagem usado nos testes. As edições salvam automaticamente no aparelho, inclusive na cópia salva do personagem ativo. Faça um backup antes de jogar com uma ficha importante.
 
-A mesa rola de 1 a 30 dados do mesmo tipo. Vantagem e desvantagem usam dois dados e conservam o maior ou menor. O servidor calcula o resultado. O grupo recebe os valores, o modificador e o total. O feed mantém até 300 eventos em memória por participante, sem recuperação de mensagens anteriores à entrada ou durante uma queda.
+A mesa rola de 1 a 30 dados do mesmo tipo. Vantagem e desvantagem usam dois dados e conservam o maior ou menor. O servidor calcula o resultado e publica no canal da sala. O grupo recebe os valores, o modificador e o total. O feed mantém até 300 eventos em memória por participante, sem recuperação de mensagens anteriores à entrada ou durante uma queda.
 
-O endpoint web `POST /api/sala` usa a configuração REST do Upstash descrita acima. A coordenação entre instâncias usa chaves temporárias isoladas por ambiente. O Redis guarda limite, verificador de senha, identificadores, ordem de entrada, apelidos, nomes de personagens e miniaturas. As fichas completas, chat e rolagens ficam fora dessas chaves. A última saída explícita remove a sala. Em quedas, a presença vence após 75 segundos sem sinal, verificado a cada 20 segundos pelos clientes. Quem volta depois da sucessão entra no fim da fila se houver vaga. O código e a senha permitem novo ingresso mesmo após expulsão.
+O tempo real e a presença são do Ably. Cada sala é um canal temporário identificado pelo código e pelo ambiente. Participantes, ordem de entrada, sucessão do mestre, apelidos, nomes dos personagens, miniaturas e a configuração da sala vivem na presença do Ably enquanto a sala está ocupada; quando todos saem, a sala deixa de existir. Nada da sala é guardado no servidor do Grimório nem no Upstash. O Upstash continua isolado na contagem do limite da IA por IP e por cota global.
 
-Com `ABLY_API_KEY` definida somente no servidor, use uma chave com permissão de publicar e assinar canais e mantenha o histórico persistente desativado. O servidor emite JWTs de cinco minutos restritos à leitura de um canal. Sem essa variável, o servidor encaminha o Pub/Sub do Upstash por SSE. Esse modo mantém uma requisição aberta por participante e consome a cota do Upstash também usada pela IA. Confira a duração das funções e o consumo na Vercel antes de ampliar o uso. Em desenvolvimento e Preview, use credenciais separadas de produção.
+O endpoint web `POST /api/sala` só emite tokens, troca a senha e calcula rolagens. A chave `ABLY_API_KEY` fica somente no servidor, no mesmo lugar das chaves das IAs, nunca com prefixo `VITE_`. O cliente recebe um JWT de 30 minutos restrito a publicar, assinar e registrar presença apenas no canal daquela sala, e a renovação só é emitida para quem continua presente. Antes de emitir o token de entrada, o servidor consulta a presença atual do canal e confere limite de pessoas, apelido duplicado e senha. Use uma chave do Ably com permissão de publicar e assinar canais e mantenha o histórico persistente desativado no painel do Ably, para chat e rolagens não sobreviverem ao fim da sala. Em desenvolvimento e Preview, use credenciais separadas de produção.
+
+Senha e expulsão são uma barreira leve, adequada para jogar com amigos: sem contas nem banco da sala, o verificador scrypt da senha viaja na presença para o servidor conferir a entrada, e quem foi expulso pode voltar se tiver o código e a senha. Não trate a senha da sala como proteção para dados sensíveis.
 
 ## Geração com IA e perfis de RPG
 

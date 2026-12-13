@@ -1,142 +1,205 @@
-import { createHmac, randomUUID } from "node:crypto";
-import { requestSchema, type RoomEvent } from "../rpg/room";
+import { randomInt, randomUUID } from "node:crypto";
+import {
+  presenceDataSchema,
+  requestSchema,
+  resolveRoll,
+  stateFromPresence,
+  type PresenceItem,
+  type Reply,
+  type RoomEvent,
+} from "../rpg/room";
 import { readBoundedJson } from "./body";
-import { changeRoom, roomCode, ttl, type Room } from "./room";
+import {
+  channelFor,
+  checkAdmission,
+  makeVerifier,
+  roomCode,
+  signToken,
+  verifyPassword,
+} from "./room";
 
-function config() {
-  const env = process.env;
-  const url = new URL(
-    env["UPSTASH_REDIS_REST_URL"] || env["UPSTASH_REDIS_REST_KV_REST_API_URL"] || "",
-  );
-  const token = env["UPSTASH_REDIS_REST_TOKEN"] || env["UPSTASH_REDIS_REST_KV_REST_API_TOKEN"];
-  if (!token || !url.hostname.endsWith(".upstash.io")) throw Error();
-  return { base: "https://" + url.hostname, token, ably: env["ABLY_API_KEY"]?.trim() };
+const ABLY_BASE = "https://main.realtime.ably.net";
+
+function ablyKey() {
+  const key = process.env["ABLY_API_KEY"]?.trim();
+  if (!key || !key.includes(":")) throw Error();
+  return key;
 }
-type Config = ReturnType<typeof config>;
-async function redis(c: Config, ...command: (string | number)[]) {
-  const response = await fetch(c.base, {
-    method: "POST",
-    body: JSON.stringify(command),
+
+async function ably(path: string, init: RequestInit = {}) {
+  const response = await fetch(ABLY_BASE + path, {
+    ...init,
     redirect: "error",
     signal: AbortSignal.timeout(5000),
-    headers: { Authorization: "Bearer " + c.token, "Content-Type": "application/json" },
+    headers: {
+      Authorization: "Basic " + Buffer.from(ablyKey()).toString("base64"),
+      Accept: "application/json",
+      ...init.headers,
+    },
   });
+  return response;
+}
+
+// A presença atual do canal é a única fonte de participantes e configuração.
+// Nada da sala é guardado no servidor nem no Upstash.
+async function presence(channel: string): Promise<PresenceItem[]> {
+  const response = await ably("/channels/" + encodeURIComponent(channel) + "/presence?limit=100");
+  if (!response.ok) throw Error();
   const data = await readBoundedJson(response, 256 * 1024);
-  if (!response.ok || !data || typeof data !== "object" || !("result" in data)) throw Error();
-  return data.result;
-}
-export function signToken(key: string, channel: string, id: string) {
-  const [kid, secret] = key.split(":");
-  if (!kid || !secret) throw Error();
-  const encode = (v: unknown) => Buffer.from(JSON.stringify(v)).toString("base64url");
-  const iat = Math.floor(Date.now() / 1000);
-  const payload =
-    encode({ alg: "HS256", typ: "JWT", kid }) +
-    "." +
-    encode({
-      iat,
-      exp: iat + 300,
-      "x-ably-clientId": id,
-      "x-ably-capability": JSON.stringify({ [channel]: ["subscribe"] }),
-    });
-  return payload + "." + createHmac("sha256", secret).update(payload).digest("base64url");
-}
-async function publish(c: Config, channel: string, event: RoomEvent) {
-  const data = JSON.stringify(event);
-  if (!c.ably) {
-    await redis(c, "PUBLISH", channel, data);
-    return;
+  if (!Array.isArray(data)) throw Error();
+  const items: PresenceItem[] = [];
+  for (const raw of data) {
+    if (!raw || typeof raw !== "object") continue;
+    const item = raw as { clientId?: unknown; data?: unknown };
+    if (typeof item.clientId !== "string") continue;
+    const payload = typeof item.data === "string" ? safeParse(item.data) : item.data;
+    const parsed = presenceDataSchema.safeParse(payload);
+    if (parsed.success) items.push({ id: item.clientId, data: parsed.data });
   }
-  const res = await fetch("https://main.realtime.ably.net/channels/" + channel + "/messages", {
+  return items;
+}
+
+function safeParse(value: string) {
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
+async function publish(channel: string, event: RoomEvent) {
+  const response = await ably("/channels/" + encodeURIComponent(channel) + "/messages", {
     method: "POST",
     headers: {
-      Authorization: "Basic " + Buffer.from(c.ably).toString("base64"),
-      "X-Ably-ClientId": Buffer.from("grimorio-server").toString("base64"),
       "Content-Type": "application/json",
+      "X-Ably-ClientId": Buffer.from("grimorio-server").toString("base64"),
     },
-    redirect: "error",
-    body: JSON.stringify({ name: "room", data }),
-    signal: AbortSignal.timeout(5000),
+    body: JSON.stringify({ name: "room", data: event }),
   });
-  if (!res.ok) throw Error();
+  if (!response.ok) throw Error();
 }
-const compareAndSet = `
-if (redis.call('GET',KEYS[1]) or '') ~= ARGV[1] then return 0 end
-if ARGV[2] == '' then redis.call('DEL',KEYS[1])
-else redis.call('SET',KEYS[1],ARGV[2],'EX',ARGV[3]) end
-return 1`;
-const rate = `local hits=redis.call('INCR',KEYS[1])
-if hits==1 then redis.call('EXPIRE',KEYS[1],60) end
-return hits`;
-const error = (message: string) => Response.json({ ok: false, error: message });
+
+// Limite de abuso em memória por instância. Não é estado da sala e não usa
+// Upstash, que fica isolado na contagem do limite da IA por IP.
+const hits = new Map<string, { count: number; reset: number }>();
+function rateLimited(bucket: string, limit: number) {
+  const now = Date.now();
+  if (hits.size > 10000) {
+    for (const [key, value] of hits) if (value.reset <= now) hits.delete(key);
+  }
+  const current = hits.get(bucket);
+  if (!current || current.reset <= now) {
+    hits.set(bucket, { count: 1, reset: now + 60_000 });
+    return false;
+  }
+  current.count++;
+  return current.count > limit;
+}
+
+const error = (message: string, flags: { duplicate?: boolean; ended?: boolean } = {}) =>
+  Response.json({ ok: false, error: message, ...flags } satisfies Reply);
+
 export async function roomApi(request: Request) {
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return error("Confira o código, os campos e os valores dos dados.");
   const input = parsed.data;
   try {
-    const c = config();
-    const prefix = "grimorio:room:" + (process.env["VERCEL_ENV"] || "local") + ":";
+    const key = ablyKey();
     const ip = request.headers.get("x-vercel-forwarded-for") || "local";
     const entry = input.action === "create" || input.action === "join";
-    const bucket = createHmac("sha256", c.token).update(ip).digest("hex");
-    if (
-      Number(await redis(c, "EVAL", rate, 1, prefix + (entry ? "entry:" : "action:") + bucket)) >
-      (entry ? 30 : 360)
-    )
+    if (rateLimited((entry ? "entry:" : "action:") + ip, entry ? 30 : 360))
       return error("Muitas solicitações. Aguarde um minuto.");
-    for (let i = 0; i < 6; i++) {
-      const code = input.action === "create" ? roomCode() : input.code;
-      const key = prefix + code;
-      const raw = input.action === "create" ? null : await redis(c, "GET", key);
-      if (!raw && input.action !== "create")
+
+    if (input.action === "create") {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        const code = roomCode();
+        const channel = channelFor(code);
+        if ((await presence(channel)).length) continue;
+        const id = randomUUID();
+        const room = { limit: input.limit, verifier: makeVerifier(input.password) };
         return Response.json({
-          ok: false,
-          error: "Sala encerrada ou código inválido.",
-          ended: true,
-        });
-      const room: Room =
-        typeof raw === "string"
-          ? JSON.parse(raw)
-          : {
-              seats: [],
-              limit: input.action === "create" ? input.limit : 0,
-              channel: randomUUID(),
-              password: "",
-              version: 0,
-            };
-      const before = room.channel;
-      const { reply, write, events } = changeRoom(room, code, input, c.token);
-      if (!reply.ok) return Response.json(reply);
-      if (write) {
-        const next = reply.state.members.length ? JSON.stringify(room) : "";
-        if (!(await redis(c, "EVAL", compareAndSet, 1, key, String(raw ?? ""), next, ttl)))
-          continue;
+          ok: true,
+          action: "create",
+          joined: {
+            code,
+            id,
+            channel,
+            token: signToken(key, channel, id),
+            nickname: input.nickname,
+            profile: input.profile,
+            joinedAt: Date.now(),
+            created: true,
+            room,
+          },
+        } satisfies Reply);
       }
-      for (const event of events) {
-        if (event.kind === "state") {
-          // Presence is also reconciled on every heartbeat.
-          if (reply.state.members.length && input.action !== "create")
-            await publish(c, before, event).catch(() => undefined);
-        } else await publish(c, room.channel, event);
-      }
-      if (input.action === "listen") {
-        if (c.ably) reply.token = signToken(c.ably, room.channel, reply.session.id);
-        else {
-          const stream = await fetch(c.base + "/subscribe/" + room.channel, {
-            method: "POST",
-            headers: { Authorization: "Bearer " + c.token, Accept: "text/event-stream" },
-            redirect: "error",
-            signal: AbortSignal.any([request.signal, AbortSignal.timeout(240000)]),
-          });
-          if (!stream.ok || !stream.body) throw Error();
-          return new Response(stream.body, {
-            headers: { "Content-Type": "text/event-stream", "X-Accel-Buffering": "no" },
-          });
-        }
-      }
-      return Response.json(reply);
+      return error("Sala ocupada. Tente novamente.");
     }
-    return error("Sala ocupada. Tente novamente.");
+
+    const channel = channelFor(input.code);
+    const current = stateFromPresence(await presence(channel));
+    if (!current) return error("Sala encerrada ou código inválido.", { ended: true });
+    const { state, config } = current;
+
+    switch (input.action) {
+      case "join": {
+        if (!verifyPassword(input.password, config.verifier)) return error("Senha incorreta.");
+        const admission = checkAdmission(state, input.nickname, input.acceptDuplicate);
+        if (!admission.ok)
+          return error(admission.error, admission.duplicate ? { duplicate: true } : {});
+        const id = randomUUID();
+        return Response.json({
+          ok: true,
+          action: "join",
+          joined: {
+            code: input.code,
+            id,
+            channel,
+            token: signToken(key, channel, id),
+            nickname: input.nickname,
+            profile: input.profile,
+            joinedAt: Date.now(),
+            created: false,
+            room: config,
+          },
+        } satisfies Reply);
+      }
+      case "token": {
+        // Renovação só para quem continua presente; senha e limite não são
+        // reconferidos para não derrubar quem já está na sala.
+        if (!state.members.some((m) => m.id === input.id))
+          return error("Você saiu ou foi removido da sala.", { ended: true });
+        return Response.json({
+          ok: true,
+          action: "token",
+          token: signToken(key, channel, input.id),
+        } satisfies Reply);
+      }
+      case "password": {
+        if (state.members[0]?.id !== input.id) return error("Somente o mestre pode fazer isso.");
+        return Response.json({
+          ok: true,
+          action: "password",
+          verifier: makeVerifier(input.password),
+        } satisfies Reply);
+      }
+      case "roll": {
+        const member = state.members.find((m) => m.id === input.id);
+        if (!member) return error("Você saiu ou foi removido da sala.", { ended: true });
+        await publish(channel, {
+          id: randomUUID(),
+          sender: member.id,
+          nickname: member.nickname,
+          character:
+            input.character && member.characters.includes(input.character)
+              ? input.character
+              : member.characters[0]!,
+          kind: "roll",
+          result: resolveRoll(input.roll, (n) => randomInt(1, n + 1)),
+        });
+        return Response.json({ ok: true, action: "roll" } satisfies Reply);
+      }
+    }
   } catch {
     return error("Serviço de salas indisponível. Tente novamente em instantes.");
   }

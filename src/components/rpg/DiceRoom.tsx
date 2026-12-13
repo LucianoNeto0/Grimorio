@@ -6,12 +6,12 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useRpg } from "@/lib/rpg/useRpg";
 import { DICE } from "@/lib/rpg/dice";
 import { isLocalRasterImage } from "@/lib/rpg/storage";
-import type { Profile, Reply, Roll, RoomRequest } from "@/lib/rpg/room";
+import type { JoinedRoom, Profile, Roll } from "@/lib/rpg/room";
 import { sendRoom, useRoom } from "@/lib/rpg/useRoom";
 import { Avatar, CardPicker, ExpandedCard, Hand, type Card } from "./RoomHand";
 
 const field = "min-w-0 rounded-lg border border-input bg-card p-2 text-sm";
-type Joined = Extract<Reply, { ok: true }>;
+type Joined = JoinedRoom;
 function getHand(cards: Card[], ids: string[]) {
   return ids.flatMap((id) => cards.filter((c) => c.id === id));
 }
@@ -86,7 +86,8 @@ export default function DiceRoom() {
       setDuplicate(!!reply.duplicate);
       return;
     }
-    setJoined(reply);
+    if (reply.action !== "create" && reply.action !== "join") return;
+    setJoined(reply.joined);
     setOpen(false);
     setPassword("");
     setDuplicate(false);
@@ -223,8 +224,9 @@ function Table({
   select: (ids: string[]) => void;
   exit: () => void;
 }) {
-  const { state, feed, connected } = useRoom(initial, exit);
-  const { session } = initial;
+  const room = useRoom(initial, exit);
+  const { state, feed, connected } = room;
+  const session = initial;
   const [text, setText] = useState("");
   const [settings, setSettings] = useState(false);
   const [password, setPassword] = useState("");
@@ -250,14 +252,6 @@ function Table({
       document.body.style.overflow = previous;
     };
   }, []);
-  async function submit(input: RoomRequest) {
-    const result = await sendRoom(input);
-    if (!result.ok) {
-      toast.error(result.error);
-      if (result.ended) exit();
-    }
-    return result.ok;
-  }
   async function changeHand(next: string[]) {
     if (switching) return false;
     setSwitching(true);
@@ -266,7 +260,7 @@ function Table({
     const photo = nextHand[0]?.sheet.photo;
     const updated =
       (shared.current.names === names && shared.current.photo === photo) ||
-      (await submit({ ...session, action: "profile", profile: await profile(nextHand) }));
+      (await room.updateProfile(await profile(nextHand)));
     setSwitching(false);
     if (updated) {
       shared.current = { names, photo };
@@ -288,7 +282,19 @@ function Table({
       mod: bonus,
       ...(test ? { test: test.slice(0, 100) } : {}),
     };
-    if ((await submit({ ...session, action: "roll", roll })) && test) setExpanded("");
+    const reply = await sendRoom({
+      action: "roll",
+      code: session.code,
+      id: session.id,
+      character: hand[0]?.name,
+      roll,
+    });
+    if (!reply.ok) {
+      toast.error(reply.error);
+      if (reply.ended) exit();
+      return;
+    }
+    if (test) setExpanded("");
   }
   const invite = window.location.origin + "/dados?sala=" + session.code;
   return (
@@ -331,7 +337,7 @@ function Table({
             variant="ghost"
             aria-label="Sair da sala"
             onClick={() => {
-              void sendRoom({ ...session, action: "leave" });
+              void room.leave();
               exit();
             }}
           >
@@ -399,7 +405,7 @@ function Table({
           onSubmit={async (e) => {
             e.preventDefault();
             setSending(true);
-            if (await submit({ ...session, action: "chat", text })) setText("");
+            if (await room.chat(text)) setText("");
             setSending(false);
           }}
         >
@@ -507,7 +513,7 @@ function Table({
                   className="flex gap-1"
                   onSubmit={async (e) => {
                     e.preventDefault();
-                    if (await submit({ ...session, action: "password", password })) {
+                    if (await room.changePassword(password)) {
                       setPassword("");
                       toast.success("Configuração salva");
                     }
@@ -532,11 +538,7 @@ function Table({
                     <span className="truncate">
                       {m.nickname} · {m.characters[0]}
                     </span>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void submit({ ...session, action: "kick", id: m.id })}
-                    >
+                    <Button variant="outline" size="sm" onClick={() => void room.kick(m.id)}>
                       Expulsar
                     </Button>
                   </div>
