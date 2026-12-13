@@ -530,3 +530,10 @@
     display: none;
   }
 }
+
+/* Dentro da sala, a casca do aplicativo some por completo: sem cabeçalho
+   nem barra de abas vazando embaixo da mão de cartas no celular. */
+body:has(.room-open) header,
+body:has(.room-open) nav[aria-label="Seções"] {
+  display: none;
+}
