@@ -500,9 +500,10 @@
       );
 }
 .bar-gloss::before {
+  --bubble-tile-height: 44px;
   content: "";
   position: absolute;
-  inset: -60% 0;
+  inset: 0 0 calc(-1 * var(--bubble-tile-height));
   opacity: calc(0.25 + var(--bar-gloss, 0.6) * 0.75);
   background-image:
     radial-gradient(circle at 12% 78%, rgb(255 255 255 / 0.5) 0 2px, transparent 3px),
@@ -514,8 +515,8 @@
     radial-gradient(circle at 20% 12%, rgb(255 255 255 / 0.35) 0 2px, transparent 3px),
     radial-gradient(circle at 54% 58%, rgb(255 255 255 / 0.3) 0 2px, transparent 3px),
     radial-gradient(circle at 83% 92%, rgb(255 255 255 / 0.45) 0 3px, transparent 4px);
-  background-size: 180px 44px;
-  animation: bar-bubbles 3.2s linear infinite;
+  background-size: 180px var(--bubble-tile-height);
+  animation: bar-bubbles 6.4s linear infinite;
   pointer-events: none;
 }
 @keyframes bar-bubbles {
@@ -523,7 +524,7 @@
     transform: translateY(0);
   }
   100% {
-    transform: translateY(-22px);
+    transform: translateY(calc(-1 * var(--bubble-tile-height)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
