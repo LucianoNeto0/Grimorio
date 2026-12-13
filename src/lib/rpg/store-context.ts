@@ -38,6 +38,8 @@ export type RpgStore = {
   setTheme: (t: ThemeSettings | null) => void;
   patchTheme: (p: Partial<ThemeSettings>) => void;
   themes: SavedTheme[];
+  barGloss: number;
+  setBarGloss: (v: number) => void;
   setThemes: (t: SavedTheme[]) => void;
   history: HistoryEntry[];
   pushRoll: (r: RollResult) => HistoryEntry;
