@@ -144,7 +144,7 @@ export function Hand({
                   </span>
                   <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
                     <span
-                      className="block h-full rounded-full bg-life transition-all"
+                      className="bar-gloss block h-full rounded-full bg-life transition-all"
                       style={{
                         width: Math.min(100, Math.max(0, hp.max ? (hp.v / hp.max) * 100 : 0)) + "%",
                       }}
