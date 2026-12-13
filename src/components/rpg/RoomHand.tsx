@@ -77,10 +77,16 @@ export function Hand({
         const offset = i - (cards.length - 1) / 2;
         const bar = card.sheet.secs.find((s) => s.type === "bar");
         const hp = bar?.rows.find((r) => /vida|^pv$|^hp$/i.test(r.l)) ?? bar?.rows[0];
+        const head = (label: RegExp) =>
+          card.sheet.head.find((f) => label.test(f.l))?.v.trim() || "";
+        const kind = head(/classe|arquétipo|arquetipo/i);
+        const level = head(/nível|nivel/i);
+        const subtitle = [kind, level && "nível " + level].filter(Boolean).join(" · ");
+        const photo = isLocalRasterImage(card.sheet.photo) ? card.sheet.photo : "";
         return (
           <div
             key={card.id}
-            className={"relative shrink-0 " + (single ? "" : "-ml-3 first:ml-0 sm:-ml-2")}
+            className={"relative shrink-0 " + (single ? "" : "-ml-4 first:ml-0 sm:-ml-3")}
             style={{
               transform:
                 "translateY(" + Math.abs(offset) * 5 + "px) rotate(" + offset * 3.5 + "deg)",
@@ -93,26 +99,66 @@ export function Hand({
               aria-label={"Abrir ficha de " + card.name}
               onClick={() => open(card)}
               className={
-                "panel animate-card-in flex min-w-0 flex-col items-center gap-0.5 px-1.5 pt-2 pb-2.5 text-xs shadow-[var(--shadow-lift)] transition duration-200 hover:-translate-y-2 hover:border-primary focus-visible:-translate-y-2 focus-visible:border-primary " +
-                (single ? "w-44 !flex-row justify-center gap-2.5 !px-3 !py-3" : "w-24 sm:w-28")
+                "panel animate-card-in block overflow-hidden text-left shadow-[var(--shadow-lift)] transition duration-200 hover:-translate-y-2 hover:border-primary focus-visible:-translate-y-2 focus-visible:border-primary " +
+                (single ? "w-44 sm:w-48" : "w-28 sm:w-32")
               }
             >
-              <Avatar name={card.name} photo={card.sheet.photo} />
-              <span className="flex min-w-0 flex-col items-center">
-                <strong className="max-w-full truncate">{card.name}</strong>
-                {hp && (
-                  <span className="max-w-full truncate font-semibold text-life">
-                    ♥ {hp.v}/{hp.max}
+              <span
+                className={
+                  "relative block overflow-hidden bg-arcane-soft " + (single ? "h-28" : "h-24")
+                }
+              >
+                {photo ? (
+                  <img
+                    src={photo}
+                    alt=""
+                    className="absolute inset-0 h-full w-full object-cover object-top"
+                  />
+                ) : (
+                  <span className="grid h-full place-items-center font-display text-5xl font-bold text-arcane">
+                    {card.name.slice(0, 1).toUpperCase()}
                   </span>
                 )}
+                <span
+                  aria-hidden
+                  className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/75 via-black/35 to-transparent"
+                />
+                <span className="absolute inset-x-0 bottom-0 block px-2.5 pb-1.5 text-white">
+                  <strong className="block truncate font-display text-base leading-tight font-bold tracking-wide uppercase drop-shadow">
+                    {card.name}
+                  </strong>
+                  {subtitle && (
+                    <span className="block truncate text-[11px] font-semibold text-white/85 drop-shadow">
+                      {subtitle}
+                    </span>
+                  )}
+                </span>
               </span>
+              {hp && (
+                <span className="block px-2.5 py-2">
+                  <span className="flex items-baseline justify-between gap-1 text-xs">
+                    <span className="font-semibold text-muted-foreground">{hp.l}</span>
+                    <strong className="numeral text-sm text-life">
+                      {hp.v}/{hp.max}
+                    </strong>
+                  </span>
+                  <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-muted">
+                    <span
+                      className="block h-full rounded-full bg-life transition-all"
+                      style={{
+                        width: Math.min(100, Math.max(0, hp.max ? (hp.v / hp.max) * 100 : 0)) + "%",
+                      }}
+                    />
+                  </span>
+                </span>
+              )}
             </button>
           </div>
         );
       })}
       {onAdd && cards.length < 5 && (
         <div
-          className="relative -ml-3 shrink-0 sm:-ml-2"
+          className="relative -ml-4 shrink-0 sm:-ml-3"
           style={{
             transform: "translateY(5px) rotate(4deg)",
             transformOrigin: "50% 130%",
@@ -123,13 +169,19 @@ export function Hand({
             type="button"
             onClick={onAdd}
             aria-label="Adicionar outra ficha à mão"
-            className="flex w-16 flex-col items-center gap-0.5 rounded-[calc(var(--radius)+4px)] border border-dashed border-primary/50 bg-primary-soft/40 px-1.5 pt-2 pb-2.5 text-xs text-primary transition duration-200 hover:-translate-y-2 hover:border-primary hover:bg-primary-soft"
+            className="flex h-40 w-24 flex-col items-center justify-center gap-1.5 rounded-[calc(var(--radius)+4px)] border border-dashed border-primary/60 bg-primary-soft/40 px-2 text-center text-primary transition duration-200 hover:-translate-y-2 hover:border-primary hover:bg-primary-soft sm:w-28"
           >
-            <span className="grid size-8 place-items-center rounded-full border border-primary/50">
-              <Plus size={16} />
+            <span className="grid size-10 place-items-center rounded-full border border-dashed border-primary/60">
+              <Plus size={18} />
             </span>
-            <strong className="truncate">Adicionar</strong>
-            <span className="font-semibold text-muted-foreground">{cards.length}/5</span>
+            <strong className="text-sm leading-tight">
+              Adicionar
+              <br />
+              ficha
+            </strong>
+            <span className="text-xs font-semibold text-muted-foreground">
+              {cards.length} de 5 fichas
+            </span>
           </button>
         </div>
       )}

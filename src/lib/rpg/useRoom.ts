@@ -36,6 +36,7 @@ type FeedItem = Entry | { kind: "notice"; id: string; text: string };
 
 export function useRoom(initial: JoinedRoom, exit: () => void) {
   const [state, setState] = useState<RoomState>({
+    name: initial.room.name,
     limit: initial.room.limit,
     locked: !!initial.room.verifier,
     members: [
@@ -202,14 +203,22 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
             }
             return;
           }
-          // config: só o mestre atual muda senha/limite da sala.
+          // config: só o mestre atual muda nome, senha e limite da sala.
           if (message.clientId !== membersRef.current[0]?.id) return;
+          const passwordChanged = dataRef.current.room.verifier !== event.room.verifier;
+          const nameChanged = dataRef.current.room.name !== event.room.name;
           const changed =
-            dataRef.current.room.verifier !== event.room.verifier ||
-            dataRef.current.room.limit !== event.room.limit;
+            passwordChanged || nameChanged || dataRef.current.room.limit !== event.room.limit;
           dataRef.current = { ...dataRef.current, room: event.room };
-          setState((old) => ({ ...old, limit: event.room.limit, locked: !!event.room.verifier }));
-          notice(event.room.verifier ? "Senha atualizada." : "Senha removida.");
+          setState((old) => ({
+            ...old,
+            name: event.room.name,
+            limit: event.room.limit,
+            locked: !!event.room.verifier,
+          }));
+          if (passwordChanged)
+            notice(event.room.verifier ? "Senha atualizada." : "Senha removida.");
+          if (nameChanged) notice("Nome da sala atualizado.");
           if (changed && entered)
             void channel.presence.update(dataRef.current).catch(() => undefined);
         });
@@ -262,6 +271,7 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
         nickname: dataRef.current.nickname,
         character: dataRef.current.characters[0]!,
         kind: "chat",
+        at: Date.now(),
         text: text.trim(),
       };
       try {
@@ -332,7 +342,23 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
     [initial.code, initial.id, exit],
   );
 
-  return { state, feed, connected, chat, updateProfile, kick, changePassword, leave };
+  const renameRoom = useCallback(async (name: string) => {
+    const channel = channelRef.current;
+    if (!channel) return false;
+    const room: RoomConfig = { ...dataRef.current.room, name: name.trim().slice(0, 48) };
+    dataRef.current = { ...dataRef.current, room };
+    setState((old) => ({ ...old, name: room.name }));
+    try {
+      await channel.presence.update(dataRef.current);
+      await channel.publish("room", { kind: "config", id: crypto.randomUUID(), room });
+      return true;
+    } catch {
+      toast.error("Não foi possível atualizar o nome da sala.");
+      return false;
+    }
+  }, []);
+
+  return { state, feed, connected, chat, updateProfile, kick, changePassword, renameRoom, leave };
 }
 
 function safeParse(value: string) {

@@ -18,7 +18,7 @@ import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/compone
 import { useRpg } from "@/lib/rpg/useRpg";
 import { DICE } from "@/lib/rpg/dice";
 import { isLocalRasterImage } from "@/lib/rpg/storage";
-import type { JoinedRoom, Profile, Roll } from "@/lib/rpg/room";
+import { DEFAULT_ROOM_NAME, type JoinedRoom, type Profile, type Roll } from "@/lib/rpg/room";
 import { sendRoom, useRoom } from "@/lib/rpg/useRoom";
 import { Avatar, CardPicker, ExpandedCard, Hand, type Card } from "./RoomHand";
 
@@ -59,6 +59,7 @@ export default function DiceRoom({
   const [nickname, setNickname] = useState("");
   const [password, setPassword] = useState("");
   const [limit, setLimit] = useState(8);
+  const [roomName, setRoomName] = useState("");
   const [error, setError] = useState("");
   const [duplicate, setDuplicate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -99,7 +100,7 @@ export default function DiceRoom({
     const reply = await sendRoom(
       joining
         ? { ...person, action: "join", code, acceptDuplicate: duplicate }
-        : { ...person, action: "create", limit },
+        : { ...person, action: "create", limit, roomName: roomName.trim() || undefined },
     );
     setBusy(false);
     if (!reply.ok) {
@@ -204,6 +205,18 @@ export default function DiceRoom({
                 onChange={(e) => setNickname(e.target.value)}
               />
             </label>
+            {!joining && (
+              <label className="grid gap-1">
+                <span className="eyebrow">Nome da sala (opcional)</span>
+                <input
+                  maxLength={48}
+                  className={field}
+                  placeholder="A cripta esquecida"
+                  value={roomName}
+                  onChange={(e) => setRoomName(e.target.value)}
+                />
+              </label>
+            )}
             <div className="grid grid-cols-2 gap-2">
               {joining ? (
                 <label className="grid gap-1">
@@ -300,6 +313,9 @@ export default function DiceRoom({
 function Stepper({
   label,
   value,
+  display,
+  sub,
+  signed,
   min,
   max,
   disabled,
@@ -307,45 +323,159 @@ function Stepper({
 }: {
   label: string;
   value: number;
+  display: string;
+  sub?: string;
+  signed?: boolean;
   min: number;
   max: number;
   disabled?: boolean;
   onChange: (value: number) => void;
 }) {
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  const button =
+    "grid size-9 shrink-0 place-items-center rounded-xl border bg-surface-high transition hover:border-primary active:scale-95 disabled:opacity-40";
   return (
-    <div className="flex items-center gap-1" aria-label={label}>
-      <span className="eyebrow mr-0.5">{label}</span>
-      <button
-        type="button"
-        aria-label={"Diminuir " + label}
-        disabled={disabled || value <= min}
-        onClick={() => onChange(clamp(value - 1))}
-        className="grid size-8 place-items-center rounded-full border bg-surface-high transition hover:border-primary disabled:opacity-40"
-      >
-        <Minus size={14} />
-      </button>
-      <input
-        type="number"
-        aria-label={label}
-        min={min}
-        max={max}
-        disabled={disabled}
-        className="numeral w-10 bg-transparent text-center text-base outline-none disabled:opacity-60"
-        value={value}
-        onChange={(e) => onChange(clamp(Number(e.target.value) || min))}
-      />
-      <button
-        type="button"
-        aria-label={"Aumentar " + label}
-        disabled={disabled || value >= max}
-        onClick={() => onChange(clamp(value + 1))}
-        className="grid size-8 place-items-center rounded-full border bg-surface-high transition hover:border-primary disabled:opacity-40"
-      >
-        <Plus size={14} />
-      </button>
+    <div className="min-w-0">
+      <span className="mb-1 block truncate text-sm font-semibold">{label}</span>
+      <div className="flex items-start gap-1.5">
+        <button
+          type="button"
+          aria-label={"Diminuir " + label}
+          disabled={disabled || value <= min}
+          onClick={() => onChange(clamp(value - 1))}
+          className={button}
+        >
+          <Minus size={15} />
+        </button>
+        <span className="relative flex min-w-0 flex-1 flex-col items-center leading-none">
+          {signed && (
+            <span
+              aria-hidden
+              className="numeral pointer-events-none absolute inset-x-0 top-0 text-center text-lg"
+            >
+              {value > 0 ? "+" + value : value}
+            </span>
+          )}
+          <input
+            type="number"
+            aria-label={label}
+            min={min}
+            max={max}
+            disabled={disabled}
+            className={
+              "numeral w-full bg-transparent text-center text-lg outline-none disabled:opacity-60 " +
+              (signed ? "text-transparent caret-foreground selection:bg-primary-soft" : "")
+            }
+            value={value}
+            onChange={(e) => onChange(clamp(Number(e.target.value) || min))}
+          />
+          {sub && (
+            <span
+              aria-hidden
+              className="text-[9px] font-bold tracking-[0.18em] text-muted-foreground uppercase"
+            >
+              {sub}
+            </span>
+          )}
+          <span className="sr-only">{display}</span>
+        </span>
+        <button
+          type="button"
+          aria-label={"Aumentar " + label}
+          disabled={disabled || value >= max}
+          onClick={() => onChange(clamp(value + 1))}
+          className={button}
+        >
+          <Plus size={15} />
+        </button>
+      </div>
     </div>
   );
+}
+
+// Brasas subindo atrás da sala. Posições fixas e poucas partículas para o
+// efeito ser leve no celular; o movimento mora no styles.css.
+const EMBERS = [
+  [4, 5, 11, 0, 18],
+  [11, 3, 14, 4, -12],
+  [18, 6, 10, 7, 22],
+  [26, 4, 13, 2, -18],
+  [33, 3, 16, 9, 10],
+  [41, 6, 11, 5, -22],
+  [48, 4, 15, 1, 16],
+  [55, 3, 12, 8, -10],
+  [62, 5, 14, 3, 20],
+  [69, 4, 10, 6, -16],
+  [76, 6, 13, 0.5, 12],
+  [83, 3, 15, 7.5, -20],
+  [90, 5, 11, 2.5, 18],
+  [96, 4, 14, 5.5, -14],
+  [22, 3, 17, 11, 8],
+  [58, 4, 16, 10, -8],
+  [73, 3, 12, 12, 14],
+  [37, 5, 13, 13, -18],
+] as const;
+function Embers() {
+  return (
+    <div aria-hidden className="room-embers">
+      {EMBERS.map(([left, size, duration, delay, drift], i) => (
+        <span
+          key={i}
+          style={
+            {
+              left: left + "%",
+              width: size,
+              height: size,
+              animationDuration: duration + "s",
+              animationDelay: delay + "s",
+              "--ember-drift": drift + "px",
+            } as React.CSSProperties
+          }
+        />
+      ))}
+    </div>
+  );
+}
+
+// Cada dado desenhado na própria forma, contorno fino no acento do tema.
+const DIE_SHAPES: Record<number, string> = {
+  4: "24,5 43,41 5,41",
+  8: "24,3 45,24 24,45 3,24",
+  10: "24,2 42,19 24,46 6,19",
+  12: "24,3 44,18 36,43 12,43 4,18",
+  20: "24,3 42,13 42,35 24,45 6,35 6,13",
+};
+function DieShape({ sides }: { sides: number }) {
+  const common = {
+    fill: "color-mix(in oklab, var(--primary) 9%, var(--surface-high))",
+    stroke: "var(--primary)",
+    strokeWidth: 1.6,
+    strokeLinejoin: "round" as const,
+  };
+  return (
+    <svg aria-hidden viewBox="0 0 48 48" className="size-11 shrink-0 sm:size-12">
+      {sides === 6 ? (
+        <rect x="7" y="7" width="34" height="34" rx="5" {...common} />
+      ) : sides === 100 ? (
+        <circle cx="24" cy="24" r="20" {...common} />
+      ) : (
+        <polygon points={DIE_SHAPES[sides]} {...common} />
+      )}
+    </svg>
+  );
+}
+
+// Cor do nome no chat, estável por apelido, no clima arcano.
+const NAME_HUES = [275, 320, 215, 160, 45, 350, 250];
+function nameColor(nickname: string) {
+  let hash = 0;
+  for (const ch of nickname) hash = (hash * 31 + ch.codePointAt(0)!) >>> 0;
+  const hue = NAME_HUES[hash % NAME_HUES.length];
+  return `light-dark(oklch(0.5 0.16 ${hue}), oklch(0.82 0.11 ${hue}))`;
+}
+function formatTime(at?: number) {
+  if (!at) return "";
+  return new Date(at).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
 }
 
 function Table({
@@ -367,6 +497,7 @@ function Table({
   const [text, setText] = useState("");
   const [settings, setSettings] = useState(false);
   const [password, setPassword] = useState("");
+  const [roomNameDraft, setRoomNameDraft] = useState("");
   const [selection, setSelection] = useState(ids);
   const [expanded, setExpanded] = useState("");
   const [mode, setMode] = useState<Roll["mode"]>("normal");
@@ -436,17 +567,50 @@ function Table({
   const invite = window.location.origin + "/dados?sala=" + session.code;
   const openSettings = () => {
     setSelection(ids);
+    setRoomNameDraft(state.name);
     setSettings(true);
   };
+  const roomTitle = state.name.trim() || DEFAULT_ROOM_NAME;
   return (
     <div className="fixed inset-0 z-40 bg-background text-foreground">
-      <div className="mx-auto flex h-dvh max-w-3xl flex-col gap-2 overflow-y-auto overscroll-none px-2 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
-        <div className="panel flex shrink-0 items-center gap-1.5 px-2 py-1.5">
-          <Button
-            size="sm"
-            variant="soft"
+      <Embers />
+      <div className="relative z-10 mx-auto flex h-dvh max-w-3xl flex-col gap-2 overflow-y-auto overscroll-none px-2 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))] sm:px-5">
+        <div className="panel flex shrink-0 items-center gap-2 p-3">
+          <div className="min-w-0 flex-1">
+            <h2
+              title={roomTitle}
+              className="truncate font-display text-xl leading-tight font-bold tracking-wide uppercase sm:text-2xl"
+            >
+              {roomTitle}
+            </h2>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-muted-foreground">
+              <span className="text-primary">
+                {state.members.length} de {state.limit} pessoas
+              </span>
+              <span aria-hidden>·</span>
+              <span>{state.locked ? "com senha" : "sem senha"}</span>
+              <span aria-hidden>·</span>
+              <span role="status" className="flex items-center gap-1 whitespace-nowrap">
+                <span
+                  aria-hidden
+                  className={
+                    "size-2 rounded-full " +
+                    (connected
+                      ? "bg-advantage shadow-[0_0_8px_var(--advantage)]"
+                      : "animate-pulse bg-primary")
+                  }
+                />
+                <span className={connected ? "text-advantage" : undefined}>
+                  {connected ? "Ao vivo" : "Reconectando…"}
+                </span>
+              </span>
+            </p>
+          </div>
+          <button
+            type="button"
             title="Copiar convite"
-            className="font-display text-sm font-bold tracking-[0.18em]"
+            aria-label={"Copiar convite da sala " + session.code}
+            className="flex shrink-0 items-center gap-1.5 rounded-xl border border-dashed border-primary/60 bg-primary-soft/50 px-2.5 py-2 font-display text-sm font-bold tracking-[0.18em] text-primary transition hover:border-primary active:scale-95"
             onClick={() =>
               navigator.clipboard.writeText(invite).then(
                 () => toast.success("Convite copiado"),
@@ -454,44 +618,22 @@ function Table({
               )
             }
           >
-            <Copy />
             {session.code}
-          </Button>
-          <span className="flex items-center gap-1 text-xs font-semibold text-muted-foreground">
-            <UsersRound size={13} />
-            {state.members.length}/{state.limit}
-            {state.locked && (
-              <Lock size={12} aria-label="Sala com senha" className="text-primary" />
-            )}
-          </span>
-          <span
-            role="status"
-            className="ml-auto flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap"
-          >
-            <span
-              aria-hidden
-              className={
-                "size-2 rounded-full " +
-                (connected
-                  ? "bg-advantage shadow-[0_0_8px_var(--advantage)]"
-                  : "animate-pulse bg-primary")
-              }
-            />
-            <span className={connected ? "text-advantage" : "text-muted-foreground"}>
-              {connected ? "Ao vivo" : "Reconectando…"}
-            </span>
-          </span>
+            <Copy size={15} />
+          </button>
           <Button
-            size="icon-sm"
-            variant="ghost"
+            size="icon"
+            variant="outline"
+            className="shrink-0 rounded-xl"
             aria-label="Configurar sala e fichas"
             onClick={openSettings}
           >
-            <Settings />
+            {state.locked ? <Lock /> : <Settings />}
           </Button>
           <Button
-            size="icon-sm"
+            size="icon"
             variant="ghost"
+            className="shrink-0 rounded-xl"
             aria-label="Sair da sala"
             onClick={() => {
               void room.leave();
@@ -510,20 +652,23 @@ function Table({
                 (i === 0 ? " · mestre" : i === 1 ? " · assume se o mestre sair" : "")
               }
               className={
-                "flex shrink-0 items-center gap-1.5 rounded-full border py-1 pr-2.5 pl-1 text-xs transition " +
+                "flex shrink-0 items-center gap-2 rounded-2xl border py-1.5 pr-3 pl-1.5 text-xs transition " +
                 (m.id === session.id
-                  ? "border-primary/60 bg-primary-soft"
+                  ? "border-primary/70 bg-primary-soft shadow-[var(--shadow-glow)]"
                   : "border-border bg-surface-high/60")
               }
             >
-              <Avatar name={m.nickname} photo={m.avatar} />
+              <span className="relative shrink-0">
+                <Avatar name={m.nickname} photo={m.avatar} />
+                <span
+                  aria-hidden
+                  className="absolute right-0 bottom-0 size-2.5 rounded-full border-2 border-card bg-advantage"
+                />
+              </span>
               <div className="max-w-36 leading-tight">
                 <strong className="flex items-center gap-1">
                   {!i && <Crown aria-label="Mestre" className="size-3 shrink-0 text-primary" />}
-                  <span className="truncate">
-                    {m.nickname}
-                    {m.id === session.id ? " (você)" : ""}
-                  </span>
+                  <span className="truncate">{m.nickname}</span>
                 </strong>
                 <p className="truncate text-[11px] text-muted-foreground">{m.characters[0]}</p>
               </div>
@@ -557,24 +702,36 @@ function Table({
                 {e.text}
               </p>
             ) : e.kind === "chat" ? (
-              <div
-                key={e.id}
-                className={
-                  "animate-feed-in flex " +
-                  (e.sender === session.id ? "justify-end" : "justify-start")
-                }
-              >
-                <p
+              <div key={e.id} className="animate-feed-in flex items-start gap-2">
+                <Avatar
+                  name={e.nickname}
+                  photo={state.members.find((m) => m.id === e.sender)?.avatar}
+                />
+                <div
                   className={
-                    "max-w-[85%] rounded-2xl px-3 py-1.5 " +
+                    "min-w-0 max-w-[85%] flex-1 rounded-2xl rounded-tl-md border px-3 py-2 " +
                     (e.sender === session.id
-                      ? "rounded-br-md bg-primary-soft"
-                      : "rounded-bl-md bg-surface-high")
+                      ? "border-primary/50 bg-primary-soft"
+                      : "border-border bg-surface-high")
                   }
                 >
-                  <strong className="mr-1.5 text-primary">{e.nickname}</strong>
-                  {e.text}
-                </p>
+                  <p className="flex items-baseline gap-2">
+                    <strong
+                      className={
+                        "min-w-0 flex-1 truncate " + (e.sender === session.id ? "text-primary" : "")
+                      }
+                      style={e.sender === session.id ? undefined : { color: nameColor(e.nickname) }}
+                    >
+                      {e.nickname}
+                    </strong>
+                    {e.at && (
+                      <time className="shrink-0 text-[11px] text-muted-foreground tabular-nums">
+                        {formatTime(e.at)}
+                      </time>
+                    )}
+                  </p>
+                  <p className="mt-0.5 whitespace-pre-wrap">{e.text}</p>
+                </div>
               </div>
             ) : (
               <div
@@ -636,59 +793,38 @@ function Table({
             ),
           )}
         </div>
-        <form
-          className="flex shrink-0 gap-2"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setSending(true);
-            if (await room.chat(text)) setText("");
-            setSending(false);
-          }}
-        >
-          <input
-            aria-label="Mensagem"
-            className={field + " flex-1 !rounded-full px-4"}
-            disabled={sending}
-            placeholder="Conversar com a mesa…"
-            maxLength={500}
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-          />
-          <Button
-            size="icon"
-            className="shrink-0 rounded-full"
-            aria-label="Enviar"
-            disabled={!connected || !text.trim() || sending}
-          >
-            <Send />
-          </Button>
-        </form>
-        <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1.5">
-          <Stepper
-            label="Qtd."
-            value={mode === "normal" ? Number(count) || 1 : 2}
-            min={1}
-            max={30}
-            disabled={mode !== "normal"}
-            onChange={(v) => setCount(String(v))}
-          />
-          <Stepper
-            label="Mod."
-            value={Number(mod) || 0}
-            min={-9999}
-            max={9999}
-            onChange={(v) => setMod(String(v))}
-          />
+        <div className="panel shrink-0 space-y-2.5 p-3">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-1">
+            <Stepper
+              label="Quantidade"
+              value={mode === "normal" ? Number(count) || 1 : 2}
+              display={(mode === "normal" ? Number(count) || 1 : 2) + " dados"}
+              sub={(mode === "normal" ? Number(count) || 1 : 2) === 1 ? "dado" : "dados"}
+              min={1}
+              max={30}
+              disabled={mode !== "normal"}
+              onChange={(v) => setCount(String(v))}
+            />
+            <Stepper
+              label="Modificador"
+              value={Number(mod) || 0}
+              display={"modificador " + (Number(mod) || 0)}
+              signed
+              min={-9999}
+              max={9999}
+              onChange={(v) => setMod(String(v))}
+            />
+          </div>
           <div
             role="group"
             aria-label="Modo da rolagem"
-            className="ml-auto grid grid-cols-3 gap-1 rounded-full border bg-surface-high p-1"
+            className="grid grid-cols-3 gap-1 rounded-full border bg-surface-high p-1"
           >
             {(
               [
                 ["normal", "Normal"],
                 ["adv", "Vantagem"],
-                ["dis", "Desvant."],
+                ["dis", "Desvantagem"],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -697,34 +833,77 @@ function Table({
                 aria-pressed={mode === value}
                 onClick={() => setMode(value)}
                 className={
-                  "rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap transition " +
+                  "flex items-center justify-center gap-1.5 rounded-full px-1 py-1.5 text-[13px] font-bold whitespace-nowrap transition active:scale-95 " +
                   (mode === value
-                    ? value === "adv"
-                      ? "bg-advantage/20 text-advantage"
-                      : value === "dis"
-                        ? "bg-life/15 text-life"
-                        : "bg-primary text-primary-foreground shadow-[var(--shadow-glow)]"
+                    ? "bg-primary text-primary-foreground shadow-[var(--shadow-glow)]"
                     : "text-muted-foreground hover:text-foreground")
                 }
               >
+                {value !== "normal" && (
+                  <span
+                    aria-hidden
+                    className={
+                      "size-1.5 shrink-0 rounded-full " +
+                      (value === "adv" ? "bg-advantage" : "bg-life")
+                    }
+                  />
+                )}
                 {label}
               </button>
             ))}
           </div>
-        </div>
-        <div className="grid shrink-0 grid-cols-7 gap-1.5">
-          {DICE.map((d) => (
+          <div className="grid grid-cols-7 gap-1">
+            {DICE.map((d) => (
+              <button
+                type="button"
+                key={d}
+                disabled={!connected || switching}
+                aria-label={"Rolar d" + d}
+                onClick={() => void roll(d)}
+                className="group relative grid min-h-12 place-items-center rounded-xl transition active:scale-90 disabled:opacity-40"
+              >
+                <span className="relative grid place-items-center transition group-hover:-translate-y-0.5">
+                  <DieShape sides={d} />
+                  <span
+                    aria-hidden
+                    className={
+                      "numeral absolute text-[13px] text-primary " +
+                      (d === 4 ? "translate-y-2" : "")
+                    }
+                  >
+                    D{d}
+                  </span>
+                </span>
+              </button>
+            ))}
+          </div>
+          <form
+            className="flex gap-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setSending(true);
+              if (await room.chat(text)) setText("");
+              setSending(false);
+            }}
+          >
+            <input
+              aria-label="Mensagem"
+              className={field + " flex-1 !rounded-full px-4"}
+              disabled={sending}
+              placeholder="Escrever no chat da sala"
+              maxLength={500}
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+            />
             <Button
-              className="numeral h-11 rounded-xl px-0 text-base transition active:scale-95"
-              variant="outline"
-              key={d}
-              disabled={!connected || switching}
-              aria-label={"Rolar d" + d}
-              onClick={() => void roll(d)}
+              size="icon"
+              className="size-11 shrink-0 rounded-2xl"
+              aria-label="Enviar"
+              disabled={!connected || !text.trim() || sending}
             >
-              d{d}
+              <Send />
             </Button>
-          ))}
+          </form>
         </div>
         <Hand
           cards={hand}
@@ -749,7 +928,9 @@ function Table({
         )}
         <Dialog open={settings} onOpenChange={setSettings}>
           <DialogContent>
-            <DialogTitle>Sala {session.code}</DialogTitle>
+            <DialogTitle className="truncate">
+              {roomTitle} · {session.code}
+            </DialogTitle>
             <DialogDescription>
               {state.locked ? "Com senha" : "Sem senha"} · {state.members.length} de {state.limit}{" "}
               participantes. Se o mestre sair, a primeira pessoa que entrou depois dele assume com
@@ -757,6 +938,26 @@ function Table({
             </DialogDescription>
             {master && (
               <div className="space-y-3">
+                <div className="space-y-1.5">
+                  <p className="eyebrow">Nome da sala</p>
+                  <form
+                    className="flex gap-1.5"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      if (await room.renameRoom(roomNameDraft)) toast.success("Nome da sala salvo");
+                    }}
+                  >
+                    <input
+                      className={field + " flex-1"}
+                      aria-label="Nome da sala"
+                      maxLength={48}
+                      placeholder={DEFAULT_ROOM_NAME}
+                      value={roomNameDraft}
+                      onChange={(e) => setRoomNameDraft(e.target.value)}
+                    />
+                    <Button disabled={roomNameDraft.trim() === state.name}>Salvar nome</Button>
+                  </form>
+                </div>
                 <div className="space-y-1.5">
                   <p className="eyebrow">Senha da sala</p>
                   <form

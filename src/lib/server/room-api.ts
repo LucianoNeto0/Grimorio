@@ -133,7 +133,11 @@ export async function roomApi(request: Request) {
         const channel = channelFor(code);
         if ((await presence(channel)).length) continue;
         const id = randomUUID();
-        const room = { limit: input.limit, verifier: makeVerifier(input.password) };
+        const room = {
+          name: input.roomName?.trim() ?? "",
+          limit: input.limit,
+          verifier: makeVerifier(input.password),
+        };
         return Response.json({
           ok: true,
           action: "create",
@@ -212,6 +216,7 @@ export async function roomApi(request: Request) {
               ? input.character
               : member.characters[0]!,
           kind: "roll",
+          at: Date.now(),
           result: resolveRoll(input.roll, (n) => randomInt(1, n + 1)),
         });
         return Response.json({ ok: true, action: "roll" } satisfies Reply);

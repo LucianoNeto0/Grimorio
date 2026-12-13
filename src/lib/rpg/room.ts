@@ -20,8 +20,15 @@ const roll = z.object({
   test: z.string().trim().min(1).max(100).optional(),
 });
 
+export const DEFAULT_ROOM_NAME = "Mesa da aventura";
+
 export const requestSchema = z.discriminatedUnion("action", [
-  z.object({ action: z.literal("create"), ...enter, limit: z.int().min(1).max(15) }),
+  z.object({
+    action: z.literal("create"),
+    ...enter,
+    limit: z.int().min(1).max(15),
+    roomName: z.string().trim().max(48).optional(),
+  }),
   z.object({ action: z.literal("join"), ...enter, code, acceptDuplicate: z.boolean() }),
   z.object({ action: z.literal("token"), code, id: z.uuid() }),
   z.object({ action: z.literal("password"), code, id: z.uuid(), password }),
@@ -32,6 +39,10 @@ export type Profile = z.infer<typeof profile>;
 export type Roll = z.infer<typeof roll>;
 
 export const roomConfigSchema = z.object({
+  // Nome da sala escolhido pelo mestre. O padrão vazio mantém compatibilidade
+  // com presenças antigas, de antes do nome existir; a tela mostra um nome
+  // padrão bonito quando está vazio.
+  name: z.string().trim().max(48).default(""),
   limit: z.int().min(1).max(15),
   // Verificador scrypt da senha, ou vazio quando a sala não tem senha. Ele viaja
   // na presença do Ably como barreira leve; nunca é a senha em texto puro.
@@ -46,7 +57,7 @@ export const presenceDataSchema = profile.extend({
 });
 export type PresenceData = z.infer<typeof presenceDataSchema>;
 export type Member = Profile & { id: string; nickname: string; joinedAt: number };
-export type RoomState = { members: Member[]; limit: number; locked: boolean };
+export type RoomState = { members: Member[]; name: string; limit: number; locked: boolean };
 export type JoinedRoom = {
   code: string;
   id: string;
@@ -98,7 +109,13 @@ export function resolveRoll(input: Roll, die: (sides: number) => number) {
   };
 }
 
-const entryBase = { id: z.uuid(), sender: z.uuid(), nickname: name, character: name };
+const entryBase = {
+  id: z.uuid(),
+  sender: z.uuid(),
+  nickname: name,
+  character: name,
+  at: z.number().int().nonnegative().optional(),
+};
 export const entrySchema = z.discriminatedUnion("kind", [
   z.object({ ...entryBase, kind: z.literal("chat"), text: z.string().trim().min(1).max(500) }),
   z.object({
@@ -151,6 +168,7 @@ export function stateFromPresence(items: PresenceItem[]): {
   return {
     config,
     state: {
+      name: config.name,
       limit: config.limit,
       locked: !!config.verifier,
       members: ordered.map(({ id, data }) => ({

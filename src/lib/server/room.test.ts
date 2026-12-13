@@ -9,7 +9,7 @@ function presenceData(over: Partial<PresenceData> = {}): PresenceData {
   return {
     nickname: "Lia",
     joinedAt: 1000,
-    room: { limit: 2, verifier: "" },
+    room: { name: "A cripta esquecida", limit: 2, verifier: "" },
     ...profile,
     ...over,
   };
@@ -20,13 +20,17 @@ describe("sala com presença do Ably", () => {
     const current = stateFromPresence([
       {
         id: "b",
-        data: presenceData({ nickname: "Bia", joinedAt: 2000, room: { limit: 15, verifier: "x" } }),
+        data: presenceData({
+          nickname: "Bia",
+          joinedAt: 2000,
+          room: { name: "Outra sala", limit: 15, verifier: "x" },
+        }),
       },
       { id: "a", data: presenceData() },
       { id: "a", data: presenceData({ joinedAt: 3000 }) },
     ]);
     expect(current?.state.members.map((m) => m.id)).toEqual(["a", "b"]);
-    expect(current?.state).toMatchObject({ limit: 2, locked: false });
+    expect(current?.state).toMatchObject({ name: "A cripta esquecida", limit: 2, locked: false });
     expect(stateFromPresence([])).toBeNull();
   });
 
@@ -83,6 +87,16 @@ describe("sala com presença do Ably", () => {
         password: "",
         profile,
         limit: 16,
+      }).success,
+    ).toBe(false);
+    expect(
+      requestSchema.safeParse({
+        action: "create",
+        nickname: "Lia",
+        password: "",
+        profile,
+        limit: 8,
+        roomName: "x".repeat(49),
       }).success,
     ).toBe(false);
     expect(
@@ -145,10 +159,14 @@ describe("endpoint da sala sem Upstash", () => {
         password: "senha",
         profile,
         limit: 8,
+        roomName: "  A cripta esquecida  ",
       })
     ).json();
     expect(reply).toMatchObject({ ok: true, action: "create" });
-    expect(reply.joined).toMatchObject({ created: true, room: { limit: 8 } });
+    expect(reply.joined).toMatchObject({
+      created: true,
+      room: { name: "A cripta esquecida", limit: 8 },
+    });
     expect(reply.joined.room.verifier).not.toContain("senha");
     expect(reply.joined.token).toBeTruthy();
     expect(calls.every((c) => c.url.includes("ably.net"))).toBe(true);
@@ -156,7 +174,12 @@ describe("endpoint da sala sem Upstash", () => {
 
   it("barra senha errada, duplicidade e sala cheia na entrada", async () => {
     const verifier = makeVerifier("senha");
-    mockAbly([{ clientId: "a", data: presenceData({ room: { limit: 2, verifier } }) }]);
+    mockAbly([
+      {
+        clientId: "a",
+        data: presenceData({ room: { name: "A cripta esquecida", limit: 2, verifier } }),
+      },
+    ]);
     const join = { action: "join", nickname: "Bia", profile, code, acceptDuplicate: false };
     expect(await (await post({ ...join, password: "errada" })).json()).toMatchObject({
       ok: false,
@@ -166,7 +189,11 @@ describe("endpoint da sala sem Upstash", () => {
       await (await post({ ...join, nickname: "lia", password: "senha" })).json(),
     ).toMatchObject({ ok: false, duplicate: true });
     const joined = await (await post({ ...join, password: "senha" })).json();
-    expect(joined).toMatchObject({ ok: true, action: "join", joined: { created: false } });
+    expect(joined).toMatchObject({
+      ok: true,
+      action: "join",
+      joined: { created: false, room: { name: "A cripta esquecida" } },
+    });
   });
 
   it("renova token só de quem está presente e rola no servidor", async () => {
