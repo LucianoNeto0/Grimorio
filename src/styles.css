@@ -476,3 +476,57 @@
     }
   }
 }
+
+/* Brasas da sala de dados: partículas douradas subindo atrás do conteúdo.
+   Só CSS, poucas e leves, sem capturar toque. Em tema claro o véu fica bem
+   mais fraco para não sujar a tela. */
+.room-embers {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0.25;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .room-embers {
+    opacity: 0.9;
+  }
+}
+[data-theme="noite"] .room-embers,
+[data-theme="oceano"] .room-embers,
+[data-theme="arcano"] .room-embers {
+  opacity: 0.9;
+}
+.room-embers span {
+  position: absolute;
+  bottom: -2dvh;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffe3a3 0%, #f5a623 55%, transparent 72%);
+  box-shadow: 0 0 6px 1px rgb(245 166 35 / 0.55);
+  opacity: 0;
+  animation-name: ember-rise;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+@keyframes ember-rise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translate3d(var(--ember-drift, 14px), -104dvh, 0) scale(0.35);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-embers {
+    display: none;
+  }
+}
