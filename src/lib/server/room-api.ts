@@ -51,6 +51,7 @@ async function publish(c: Config, channel: string, event: RoomEvent) {
     method: "POST",
     headers: {
       Authorization: "Basic " + Buffer.from(c.ably).toString("base64"),
+      "X-Ably-ClientId": Buffer.from("grimorio-server").toString("base64"),
       "Content-Type": "application/json",
     },
     redirect: "error",
