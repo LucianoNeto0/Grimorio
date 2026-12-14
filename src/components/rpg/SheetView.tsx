@@ -214,7 +214,7 @@ function IdentityFields() {
       <div
         className={
           roomCheck
-            ? "relative grid grid-cols-2 items-start gap-x-3 gap-y-2 sm:flex sm:gap-4"
+            ? "relative grid grid-cols-[minmax(8rem,0.85fr)_minmax(0,1fr)] items-start gap-x-4 gap-y-2 sm:flex sm:gap-4"
             : "relative flex flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:items-start sm:gap-6"
         }
       >

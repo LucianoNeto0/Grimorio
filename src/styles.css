@@ -7,6 +7,7 @@
 @import "tw-animate-css";
 
 @custom-variant dark (&:is(.dark *));
+@custom-variant hand-fan (@media (min-width: 640px) and (min-height: 540px));
 
 /*
  * Grimório design system — visual Arcano Escuro.

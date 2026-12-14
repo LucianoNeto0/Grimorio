@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { Sheet, XpRule } from "@/lib/rpg/sheet";
@@ -81,7 +81,7 @@ export function Hand({
 }) {
   const single = cards.length === 1;
   return (
-    <div className="flex items-end justify-center px-1 pt-3 pb-1 max-sm:justify-start max-sm:overflow-x-auto max-sm:px-3 max-sm:py-5">
+    <div className="flex shrink-0 items-end justify-center-safe gap-2 overflow-x-auto px-2 py-3 hand-fan:gap-0 hand-fan:overflow-visible hand-fan:px-1 hand-fan:pb-5">
       {cards.map((card, i) => {
         const offset = i - (cards.length - 1) / 2;
         const bar = card.sheet.secs.find((s) => s.type === "bar");
@@ -95,13 +95,18 @@ export function Hand({
         return (
           <div
             key={card.id}
-            className={"relative shrink-0 " + (single ? "" : "-ml-4 first:ml-0 sm:-ml-3")}
-            style={{
-              transform:
-                "translateY(" + Math.abs(offset) * 5 + "px) rotate(" + offset * 3.5 + "deg)",
-              transformOrigin: "50% 130%",
-              zIndex: i + 1,
-            }}
+            className={
+              "relative shrink-0 hand-fan:[transform:var(--hand-pose)] " +
+              (single ? "" : "hand-fan:-ml-3 hand-fan:first:ml-0")
+            }
+            style={
+              {
+                "--hand-pose":
+                  "translateY(" + Math.abs(offset) * 5 + "px) rotate(" + offset * 3.5 + "deg)",
+                transformOrigin: "50% 130%",
+                zIndex: i + 1,
+              } as CSSProperties
+            }
           >
             <button
               title={card.name}
@@ -167,9 +172,8 @@ export function Hand({
       })}
       {onAdd && cards.length < 5 && (
         <div
-          className="relative -ml-4 shrink-0 sm:-ml-3"
+          className="relative shrink-0 hand-fan:-ml-3 hand-fan:translate-y-[5px] hand-fan:rotate-[4deg]"
           style={{
-            transform: "translateY(5px) rotate(4deg)",
             transformOrigin: "50% 130%",
             zIndex: cards.length + 1,
           }}
@@ -290,7 +294,7 @@ export function ExpandedCard({
       value={{ ...store, sheet: card.sheet, activePreset: preset, update, roomCheck: check }}
     >
       <div
-        className="animate-sheet-up fixed inset-0 z-40 overflow-y-auto bg-background pb-24"
+        className="animate-sheet-up fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background"
         style={{
           transform: drag ? "translateY(" + drag + "px)" : undefined,
           transition: dragStart.current === null ? "transform 0.2s" : undefined,
@@ -301,9 +305,9 @@ export function ExpandedCard({
           backgroundAttachment: "fixed",
         }}
       >
-        <div className="mx-auto min-h-full max-w-4xl space-y-4 rounded-t-2xl border border-primary/25 bg-card px-3 pb-6 shadow-[var(--shadow-lift)] sm:px-5">
+        <div className="mx-auto min-h-full max-w-4xl space-y-3 rounded-t-2xl border border-primary/25 bg-card px-3 pb-[calc(5rem+env(safe-area-inset-bottom))] shadow-[var(--shadow-lift)] sm:space-y-4 sm:px-5">
           <div
-            className="sticky top-0 z-10 -mx-3 touch-none rounded-t-2xl border-b border-primary/20 bg-gradient-to-b from-primary-soft to-card px-3 pt-1.5 pb-3 sm:-mx-5 sm:px-5"
+            className="sticky top-0 z-10 -mx-3 touch-none rounded-t-2xl border-b border-primary/20 bg-card bg-gradient-to-b from-primary-soft to-card px-3 pt-[max(.375rem,env(safe-area-inset-top))] pb-3 sm:-mx-5 sm:px-5"
             onPointerDown={(e) => {
               dragStart.current = e.clientY;
             }}

@@ -10,7 +10,7 @@ export function Portrait({ compact = false }: { compact?: boolean }) {
   const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div className={compact ? "relative row-span-3 w-fit shrink-0" : "relative shrink-0"}>
+    <div className={compact ? "relative row-span-3 w-full shrink-0 sm:w-fit" : "relative shrink-0"}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-3 rounded-[1.5rem] bg-primary-soft blur-xl"
@@ -18,7 +18,7 @@ export function Portrait({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className={`group relative grid ${compact ? "h-28 w-24 sm:h-40 sm:w-28" : "h-40 w-32 sm:h-48 sm:w-38"} place-items-center overflow-hidden rounded-[1rem] border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]`}
+        className={`group relative grid ${compact ? "aspect-[4/5] w-full sm:h-48 sm:w-38" : "h-40 w-32 sm:h-48 sm:w-38"} place-items-center overflow-hidden rounded-[1rem] border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]`}
         aria-label={
           isLocalRasterImage(sheet.photo)
             ? "Trocar foto do personagem"
