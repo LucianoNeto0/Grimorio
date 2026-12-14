@@ -22,7 +22,18 @@ const COLOR_FIELDS: { key: "tx" | "card" | "ac" | "bg"; label: string }[] = [
 ];
 
 export function ThemeView() {
-  const { ready, theme, setTheme, patchTheme, themes, setThemes, barGloss, setBarGloss } = useRpg();
+  const {
+    ready,
+    theme,
+    setTheme,
+    patchTheme,
+    themes,
+    setThemes,
+    barGloss,
+    setBarGloss,
+    animateEffects,
+    setAnimateEffects,
+  } = useRpg();
   const file = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
 
@@ -176,6 +187,14 @@ export function ThemeView() {
           <span>Sem brilho</span>
           <span>Brilho forte</span>
         </div>
+        <label className="mt-3 flex min-h-11 items-center gap-2 border-t pt-2 text-sm">
+          <input
+            type="checkbox"
+            checked={animateEffects}
+            onChange={(e) => setAnimateEffects(e.target.checked)}
+          />
+          Animar brasas e bolhas mesmo com movimento reduzido
+        </label>
       </section>
 
       <section className="panel p-4 sm:p-5">

@@ -7,6 +7,7 @@ import {
   awardXp,
   experience,
   pendingLevel,
+  progressHint,
   validXpTable,
   xpRule,
 } from "@/lib/rpg/experience";
@@ -80,7 +81,7 @@ export function Hand({
 }) {
   const single = cards.length === 1;
   return (
-    <div className="flex items-end justify-center px-1 pt-3 pb-1">
+    <div className="flex items-end justify-center px-1 pt-3 pb-1 max-sm:justify-start max-sm:overflow-x-auto max-sm:px-3 max-sm:py-5">
       {cards.map((card, i) => {
         const offset = i - (cards.length - 1) / 2;
         const bar = card.sheet.secs.find((s) => s.type === "bar");
@@ -249,10 +250,16 @@ function CustomXpTable({
 
 export function ExpandedCard({
   card,
+  hand = [card],
+  openCard,
+  onAdd,
   close,
   check,
 }: {
   card: Card;
+  hand?: Card[];
+  openCard?: (card: Card) => void;
+  onAdd?: () => void;
   close: () => void;
   check: (test: string, sides: number, mod: number) => void;
 }) {
@@ -268,6 +275,14 @@ export function ExpandedCard({
     }
     store.updateCharacter(preset.id, fn);
   };
+  const head = (label: RegExp) => card.sheet.head.find((f) => label.test(f.l))?.v.trim();
+  const level = head(/^n[ií]vel$/i);
+  const subtitle = [head(/raça|espécie/i), head(/classe|arqu[eé]tipo/i), level && "nível " + level]
+    .filter(Boolean)
+    .join(" · ");
+  const life = card.sheet.secs
+    .flatMap((s) => (s.type === "bar" ? s.rows : []))
+    .find((r) => /vida|^pv$|^hp$/i.test(r.l));
   const totalXp = experience(card.sheet);
   const nextLevel = pendingLevel(card.sheet);
   return (
@@ -286,9 +301,9 @@ export function ExpandedCard({
           backgroundAttachment: "fixed",
         }}
       >
-        <div className="mx-auto max-w-4xl px-3">
+        <div className="mx-auto min-h-full max-w-4xl space-y-4 rounded-t-2xl border border-primary/25 bg-card px-3 pb-6 shadow-[var(--shadow-lift)] sm:px-5">
           <div
-            className="sticky top-0 z-10 -mx-3 touch-none bg-background/95 px-3 pt-1.5 pb-2 backdrop-blur"
+            className="sticky top-0 z-10 -mx-3 touch-none rounded-t-2xl border-b border-primary/20 bg-gradient-to-b from-primary-soft to-card px-3 pt-1.5 pb-3 sm:-mx-5 sm:px-5"
             onPointerDown={(e) => {
               dragStart.current = e.clientY;
             }}
@@ -310,104 +325,185 @@ export function ExpandedCard({
               className="mx-auto mb-1.5 h-1.5 w-12 rounded-full bg-primary/40"
               title="Puxe para baixo para recolher"
             />
-            <div className="flex items-center gap-2">
-              <strong className="min-w-0 flex-1 truncate">{card.name}</strong>
-              <select
-                aria-label="Visual da ficha"
-                className="max-w-32 rounded-lg border border-input bg-surface-high p-2 text-xs outline-none focus:border-primary"
-                value=""
-                onChange={(e) => {
-                  const value = e.target.value;
-                  if (value.startsWith("saved:"))
-                    store.setTheme(store.themes.find((t) => t.id === value.slice(6))?.t ?? null);
-                  else store.setTheme({ pal: value as PaletteKey });
-                }}
+            <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 sm:flex">
+              <Avatar photo={card.sheet.photo} name={card.name} />
+              <div className="min-w-0 flex-1">
+                <h1 className="truncate font-display text-lg font-bold sm:text-2xl">{card.name}</h1>
+                <p className="truncate text-xs text-muted-foreground">{subtitle}</p>
+              </div>
+              {life && (
+                <div className="col-span-3 row-start-2 min-w-0 sm:w-28 sm:shrink-0">
+                  <div className="flex justify-between gap-1 text-[10px] font-bold">
+                    <span>{life.l}</span>
+                    <span>
+                      {life.v}/{life.max}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-muted">
+                    <div
+                      className="bar-gloss h-full rounded-full bg-life"
+                      style={{
+                        width:
+                          Math.max(0, Math.min(100, (Number(life.v) / (life.max || 1)) * 100)) +
+                          "%",
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+
+              <Button
+                onClick={close}
+                size="sm"
+                variant="outline"
+                className="col-start-3 row-start-1 min-h-11 rounded-full sm:min-h-0"
               >
-                <option value="" disabled>
-                  Visual
-                </option>
-                <option value="saved:">Automático</option>
-                {Object.entries(PALETTES).map(([key, p]) => (
-                  <option key={key} value={key}>
-                    {p.name}
-                  </option>
-                ))}
-                {store.themes.map((t) => (
-                  <option key={t.id} value={"saved:" + t.id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <Button onClick={close} size="sm">
                 <ChevronDown /> Recolher
               </Button>
             </div>
           </div>
-          <form
-            className="flex flex-wrap items-center gap-2 text-sm"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!Number.isSafeInteger(totalXp + Number(xp))) return;
-              update((d) => awardXp(d, Number(xp)));
-              setXp("");
-            }}
-          >
-            <strong>XP · {Number.isFinite(totalXp) ? totalXp : "Inválido"}</strong>
-            <input
-              aria-label="XP recebido"
-              placeholder="XP"
-              type="number"
-              required
-              min="1"
-              max="99999999"
-              value={xp}
-              onChange={(e) => setXp(e.target.value)}
-              className="w-24 rounded-lg border border-input bg-surface-high p-2 outline-none focus:border-primary"
-            />
-            <Button variant="soft" size="sm">
-              <Plus /> Somar XP
-            </Button>
-            <small>Testes aparecem para todos na sala.</small>
-          </form>
-          <div className="my-2 flex flex-wrap items-center gap-2 text-sm">
-            <label>
-              Progressão de nível{" "}
-              <select
-                className="rounded-lg border border-input bg-surface-high p-2"
-                value={xpRule(card.sheet)}
-                onChange={(e) => {
-                  const rule = e.target.value as XpRule;
-                  update((d) => {
-                    d.xpRule = rule;
-                    applyLevel(d);
-                  });
+          <section className="rounded-2xl border bg-background/60 p-3 sm:p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-display text-sm font-bold tracking-wide text-primary uppercase">
+                Suas fichas na sala
+              </h2>
+              <span className="text-xs text-muted-foreground">{hand.length} de 5</span>
+              {onAdd && hand.length < 5 && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="ml-auto rounded-full"
+                  onClick={onAdd}
+                >
+                  <Plus /> Adicionar ficha
+                </Button>
+              )}
+            </div>
+            <div className="mt-3 flex gap-2 overflow-x-auto py-1 sm:flex-wrap">
+              {hand.map((c, i) => (
+                <button
+                  key={c.id}
+                  type="button"
+                  aria-pressed={c.id === card.id}
+                  onClick={() => openCard?.(c)}
+                  className="flex min-h-11 max-w-full shrink-0 items-center gap-2 rounded-full border px-2 py-1 text-xs font-bold aria-pressed:border-primary aria-pressed:bg-primary-soft"
+                >
+                  <Avatar photo={c.sheet.photo} name={c.name} />
+                  <span className="truncate">{c.name}</span>
+                  {i === 0 && <span className="text-[10px] text-primary uppercase">Principal</span>}
+                </button>
+              ))}
+            </div>
+          </section>
+          <SheetView>
+            <section className="space-y-2 rounded-2xl border bg-background/60 p-3 sm:p-4">
+              <label className="eyebrow" htmlFor="room-xp-award">
+                XP ganho na sessão
+              </label>
+              <form
+                className="flex items-center gap-2 text-sm"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!Number.isSafeInteger(totalXp + Number(xp))) return;
+                  update((d) => awardXp(d, Number(xp)));
+                  setXp("");
                 }}
               >
-                <option value="manual">Manual / marcos</option>
-                <option value="custom">Tabela personalizada</option>
-                <option value="dnd5e">XP de D&amp;D 5e</option>
-                <option value="tormenta20">XP de Tormenta20</option>
-              </select>
-            </label>
-            {nextLevel > 0 && (
-              <Button size="sm" variant="soft" onClick={() => update(applyLevel)}>
-                Aplicar nível {nextLevel}
-              </Button>
-            )}
-          </div>
-          {xpRule(card.sheet) === "custom" && (
-            <CustomXpTable
-              key={card.id}
-              values={card.sheet.xpThresholds}
-              save={(values) =>
-                update((d) => {
-                  d.xpThresholds = values;
-                  applyLevel(d);
-                })
-              }
-            />
-          )}
-          <SheetView />
+                <input
+                  aria-label="XP recebido"
+                  id="room-xp-award"
+                  placeholder="Ex.: 300"
+                  type="number"
+                  required
+                  min="1"
+                  max="99999999"
+                  value={xp}
+                  onChange={(e) => setXp(e.target.value)}
+                  className="min-h-11 min-w-0 flex-1 rounded-lg border border-input bg-surface-high p-2 text-base outline-none focus:border-primary sm:min-h-0 sm:text-sm"
+                />
+                <Button size="sm" className="min-h-11 sm:min-h-0">
+                  Somar XP
+                </Button>
+              </form>
+              <div
+                aria-live="polite"
+                className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+              >
+                {progressHint(card.sheet)}
+                {nextLevel > 0 && (
+                  <Button size="sm" variant="soft" onClick={() => update(applyLevel)}>
+                    Aplicar nível {nextLevel}
+                  </Button>
+                )}
+              </div>
+              <details className="border-t pt-2 text-xs text-muted-foreground">
+                <summary className="cursor-pointer font-semibold">
+                  Configurar progressão e visual
+                </summary>
+                <div className="my-2 flex flex-wrap items-center gap-3 text-sm">
+                  <label>
+                    Progressão de nível{" "}
+                    <select
+                      className="rounded-lg border border-input bg-surface-high p-2"
+                      value={xpRule(card.sheet)}
+                      onChange={(e) => {
+                        const rule = e.target.value as XpRule;
+                        update((d) => {
+                          d.xpRule = rule;
+                          applyLevel(d);
+                        });
+                      }}
+                    >
+                      <option value="manual">Manual / marcos</option>
+                      <option value="custom">Tabela personalizada</option>
+                      <option value="dnd5e">XP de D&amp;D 5e</option>
+                      <option value="tormenta20">XP de Tormenta20</option>
+                    </select>
+                  </label>
+                  <select
+                    aria-label="Visual da ficha"
+                    className="max-w-32 rounded-lg border border-input bg-surface-high p-2 text-xs outline-none focus:border-primary"
+                    value=""
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value.startsWith("saved:"))
+                        store.setTheme(
+                          store.themes.find((t) => t.id === value.slice(6))?.t ?? null,
+                        );
+                      else store.setTheme({ pal: value as PaletteKey });
+                    }}
+                  >
+                    <option value="" disabled>
+                      Visual
+                    </option>
+                    <option value="saved:">Automático</option>
+                    {Object.entries(PALETTES).map(([key, p]) => (
+                      <option key={key} value={key}>
+                        {p.name}
+                      </option>
+                    ))}
+                    {store.themes.map((t) => (
+                      <option key={t.id} value={"saved:" + t.id}>
+                        {t.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                {xpRule(card.sheet) === "custom" && (
+                  <CustomXpTable
+                    key={card.id}
+                    values={card.sheet.xpThresholds}
+                    save={(values) =>
+                      update((d) => {
+                        d.xpThresholds = values;
+                        applyLevel(d);
+                      })
+                    }
+                  />
+                )}
+              </details>
+            </section>
+          </SheetView>
         </div>
       </div>
     </RpgContext.Provider>

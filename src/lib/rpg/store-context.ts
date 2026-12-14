@@ -39,6 +39,8 @@ export type RpgStore = {
   patchTheme: (p: Partial<ThemeSettings>) => void;
   themes: SavedTheme[];
   barGloss: number;
+  animateEffects: boolean;
+  setAnimateEffects: (enabled: boolean) => void;
   setBarGloss: (v: number) => void;
   setThemes: (t: SavedTheme[]) => void;
   history: HistoryEntry[];

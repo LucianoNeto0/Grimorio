@@ -11,7 +11,9 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
+import { experience } from "@/lib/rpg/experience";
+import { normalizeTerm, SYSTEMS } from "@/lib/rpg/systems/catalog";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -38,7 +40,7 @@ const NEW_SECTIONS: { type: SectionType; label: string; icon: typeof Hash }[] = 
   { type: "text", label: "Texto", icon: AlignLeft },
 ];
 
-export function SheetView() {
+export function SheetView({ children }: { children?: ReactNode } = {}) {
   const { ready, sheet, update, activePreset, roomCheck } = useRpg();
   const [aiOpen, setAiOpen] = useState(false);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
@@ -49,25 +51,28 @@ export function SheetView() {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        {aiEnabled && (
-          <Button variant="arcane" onClick={() => setAiOpen(true)}>
-            <Sparkles /> Criar com IA
-          </Button>
-        )}
-        {!roomCheck && !activePreset && (
-          <Link
-            to="/personagens"
-            className="ml-auto text-xs font-semibold text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
-          >
-            Guardar este personagem →
-          </Link>
-        )}
-      </div>
+      {!roomCheck && (
+        <div className="flex flex-wrap items-center gap-2">
+          {aiEnabled && (
+            <Button variant="arcane" onClick={() => setAiOpen(true)}>
+              <Sparkles /> Criar com IA
+            </Button>
+          )}
+          {!roomCheck && !activePreset && (
+            <Link
+              to="/personagens"
+              className="ml-auto text-xs font-semibold text-muted-foreground underline-offset-4 hover:text-primary hover:underline"
+            >
+              Guardar este personagem →
+            </Link>
+          )}
+        </div>
+      )}
 
       <div data-tour="sheet-identity">
         <IdentityFields />
       </div>
+      {children}
 
       {sheet.secs.map((s, i) => (
         <div
@@ -132,7 +137,7 @@ export function SheetView() {
 }
 
 function IdentityFields() {
-  const { sheet, update, activePreset } = useRpg();
+  const { sheet, update, activePreset, roomCheck } = useRpg();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState<HeadField[]>(() => clone(sheet.head));
   const [confirm, setConfirm] = useState<"edit" | "save" | "discard" | null>(null);
@@ -191,17 +196,40 @@ function IdentityFields() {
           : null;
 
   return (
-    <section className="panel relative overflow-hidden p-4 ring-1 ring-primary/20 sm:p-5">
-      <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-primary-soft blur-2xl" />
+    <section
+      className={
+        roomCheck
+          ? "relative py-2"
+          : "panel relative overflow-hidden p-4 ring-1 ring-primary/20 sm:p-5"
+      }
+    >
+      {!roomCheck && (
+        <div className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full bg-primary-soft blur-2xl" />
+      )}
       <div
         aria-hidden="true"
+        hidden={!!roomCheck}
         className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/60 to-transparent"
       />
-      <div className="relative flex flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:items-start sm:gap-6">
-        <Portrait />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="eyebrow">{activePreset ? activePreset.name : "Personagem"}</p>
+      <div
+        className={
+          roomCheck
+            ? "relative grid grid-cols-2 items-start gap-x-3 gap-y-2 sm:flex sm:gap-4"
+            : "relative flex flex-col items-center gap-4 min-[420px]:flex-row min-[420px]:items-start sm:gap-6"
+        }
+      >
+        <Portrait compact={!!roomCheck} />
+        <div
+          className={roomCheck ? "contents sm:block sm:min-w-0 sm:flex-1" : "w-full min-w-0 flex-1"}
+        >
+          <div
+            className={
+              roomCheck ? "absolute right-0 top-0" : "flex items-center justify-between gap-2"
+            }
+          >
+            {!roomCheck && (
+              <p className="eyebrow">{activePreset ? activePreset.name : "Personagem"}</p>
+            )}
             {!editing && (
               <Button
                 size="icon-sm"
@@ -214,12 +242,23 @@ function IdentityFields() {
               </Button>
             )}
           </div>
-          <h1 className="mb-3 truncate text-[1.75rem] font-bold leading-tight sm:text-[2rem]">
-            {fields[0]?.v.trim() || "Sem nome"}
-          </h1>
-          <div className="grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2">
+          {!roomCheck && (
+            <h1 className="mb-3 truncate text-[1.75rem] font-bold leading-tight sm:text-[2rem]">
+              {fields[0]?.v.trim() || "Sem nome"}
+            </h1>
+          )}
+          <div
+            className={
+              roomCheck
+                ? "contents sm:grid sm:grid-cols-3 sm:gap-x-4 sm:gap-y-2 sm:pr-7"
+                : "grid grid-cols-1 gap-x-4 gap-y-2.5 sm:grid-cols-2"
+            }
+          >
             {fields.map((field) => (
-              <div key={field.id} className="min-w-0">
+              <div
+                key={field.id}
+                className={roomCheck ? "min-w-0 first:pr-8 sm:first:pr-0" : "min-w-0"}
+              >
                 {editing ? (
                   <div className="flex items-center gap-1">
                     <input
@@ -244,19 +283,60 @@ function IdentityFields() {
                     {field.l}
                   </label>
                 )}
-                <textarea
-                  id={`head-${field.id}`}
-                  rows={1}
-                  className="field-bare resize-none font-semibold leading-snug [field-sizing:content]"
-                  value={field.v}
-                  placeholder="—"
-                  onChange={(e) => changeField(field.id, (f) => void (f.v = e.target.value))}
-                />
+                {roomCheck && !editing && normalizeTerm(field.l) === "nivel" && (
+                  <div className="flex items-center gap-2">
+                    {[-1, 1].map((step) => (
+                      <button
+                        key={step}
+                        type="button"
+                        className={`min-h-10 min-w-8 rounded-md border bg-surface-high px-2 text-sm sm:min-h-0 sm:min-w-0 ${step > 0 ? "order-2" : ""}`}
+                        aria-label={step < 0 ? "Diminuir nível" : "Aumentar nível"}
+                        disabled={step < 0 && Number(field.v || 1) <= 1}
+                        onClick={() =>
+                          changeField(field.id, (f) => {
+                            f.v = String(Math.max(1, (Number(f.v) || 1) + step));
+                          })
+                        }
+                      >
+                        {step < 0 ? "−" : "+"}
+                      </button>
+                    ))}
+                    <input
+                      id={`head-${field.id}`}
+                      aria-label="Nível"
+                      className="order-1 w-8 bg-transparent text-center font-bold"
+                      value={field.v}
+                      onChange={(e) => changeField(field.id, (f) => void (f.v = e.target.value))}
+                    />
+                  </div>
+                )}
+                {(!roomCheck || editing || normalizeTerm(field.l) !== "nivel") && (
+                  <textarea
+                    id={`head-${field.id}`}
+                    rows={1}
+                    className="field-bare resize-none font-semibold leading-snug [field-sizing:content]"
+                    value={field.v}
+                    placeholder="—"
+                    onChange={(e) => changeField(field.id, (f) => void (f.v = e.target.value))}
+                  />
+                )}
               </div>
             ))}
+            {roomCheck && !editing && !fields.some((f) => normalizeTerm(f.l) === "xp") && (
+              <div>
+                <p className="eyebrow">Experiência</p>
+                <strong>{experience(sheet)} XP</strong>
+              </div>
+            )}
+            {roomCheck && !editing && !fields.some((f) => normalizeTerm(f.l) === "sistema") && (
+              <div>
+                <p className="eyebrow">Sistema</p>
+                <strong>{SYSTEMS[sheet.systemId ?? "generic"]?.label ?? "Genérico"}</strong>
+              </div>
+            )}
           </div>
           {editing && (
-            <div className="mt-3 flex flex-wrap gap-2">
+            <div className="col-span-full mt-3 flex flex-wrap gap-2">
               <Button
                 size="sm"
                 variant="soft"

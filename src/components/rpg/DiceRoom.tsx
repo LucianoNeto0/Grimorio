@@ -427,7 +427,7 @@ function Embers() {
               width: size,
               height: size,
               animationDuration: duration + "s",
-              animationDelay: delay + "s",
+              animationDelay: -delay + "s",
               "--ember-drift": drift + "px",
             } as React.CSSProperties
           }
@@ -569,6 +569,11 @@ function Table({
     setSelection(ids);
     setRoomNameDraft(state.name);
     setSettings(true);
+  };
+  const openCard = async (c: Card) => {
+    if (switching) return;
+    if (c.id !== ids[0] && !(await changeHand([c.id, ...ids.filter((id) => id !== c.id)]))) return;
+    setExpanded(c.id);
   };
   const roomTitle = state.name.trim() || DEFAULT_ROOM_NAME;
   return (
@@ -905,20 +910,14 @@ function Table({
             </Button>
           </form>
         </div>
-        <Hand
-          cards={hand}
-          onAdd={openSettings}
-          open={async (c) => {
-            if (switching) return;
-            if (c.id !== ids[0] && !(await changeHand([c.id, ...ids.filter((id) => id !== c.id)])))
-              return;
-            setExpanded(c.id);
-          }}
-        />
+        <Hand cards={hand} onAdd={openSettings} open={openCard} />
         {card && (
           <ExpandedCard
             key={card.id}
             card={card}
+            hand={hand}
+            openCard={openCard}
+            onAdd={openSettings}
             close={() => {
               setExpanded("");
               void changeHand(ids);

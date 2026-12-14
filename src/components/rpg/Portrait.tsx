@@ -5,12 +5,12 @@ import { toast } from "sonner";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { isLocalRasterImage, prepareProfileImage, PROFILE_IMAGE_ACCEPT } from "@/lib/rpg/storage";
 
-export function Portrait() {
+export function Portrait({ compact = false }: { compact?: boolean }) {
   const { sheet, update } = useRpg();
   const input = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="relative shrink-0">
+    <div className={compact ? "relative row-span-3 w-fit shrink-0" : "relative shrink-0"}>
       <div
         aria-hidden="true"
         className="pointer-events-none absolute -inset-3 rounded-[1.5rem] bg-primary-soft blur-xl"
@@ -18,7 +18,7 @@ export function Portrait() {
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className="group relative grid h-40 w-32 place-items-center overflow-hidden rounded-[1rem] border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98] sm:h-48 sm:w-38"
+        className={`group relative grid ${compact ? "h-28 w-24 sm:h-40 sm:w-28" : "h-40 w-32 sm:h-48 sm:w-38"} place-items-center overflow-hidden rounded-[1rem] border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]`}
         aria-label={
           isLocalRasterImage(sheet.photo)
             ? "Trocar foto do personagem"
@@ -33,9 +33,11 @@ export function Portrait() {
               <Camera className="size-5" />
             </span>
             Adicionar foto
-            <span className="font-medium text-muted-foreground">
-              O rosto que a mesa vai reconhecer
-            </span>
+            {!compact && (
+              <span className="font-medium text-muted-foreground">
+                O rosto que a mesa vai reconhecer
+              </span>
+            )}
           </span>
         )}
       </button>

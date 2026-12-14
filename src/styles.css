@@ -544,8 +544,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bar-gloss::before,
-  .bar-gloss::after {
+  :root:not([data-animate-effects]) .bar-gloss::before,
+  :root:not([data-animate-effects]) .bar-gloss::after {
     animation: none;
   }
 }
@@ -599,7 +599,12 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .room-embers {
+  :root:not([data-animate-effects]) .room-embers {
+    display: none;
+  }
+}
+@media (max-width: 639px) {
+  .room-embers span:nth-child(even) {
     display: none;
   }
 }

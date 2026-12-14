@@ -47,6 +47,20 @@ export function pendingLevel(sheet: Sheet) {
   return level > Number(field(sheet, "nivel")?.v || 0) ? level : 0;
 }
 
+export function progressHint(sheet: Sheet) {
+  const levels = table(sheet);
+  if (!levels.length)
+    return xpRule(sheet) === "custom"
+      ? "Configure a tabela para calcular o próximo nível."
+      : "Progressão manual por marcos.";
+  const total = experience(sheet);
+  if (!Number.isSafeInteger(total)) return "Revise o XP na ficha.";
+  const current = Math.max(1, Number(field(sheet, "nivel")?.v) || 1, pendingLevel(sheet));
+  const target = levels[current];
+  if (target === undefined) return "Último nível da tabela alcançado.";
+  return `Faltam ${(target - total).toLocaleString("pt-BR")} XP para o nível ${current + 1}.`;
+}
+
 export function applyLevel(sheet: Sheet) {
   const next = pendingLevel(sheet);
   if (!next) return;

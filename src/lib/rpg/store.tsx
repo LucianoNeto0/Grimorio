@@ -29,6 +29,7 @@ export function RpgProvider({ children }: { children: ReactNode }) {
   const [theme, setThemeState] = useState<ThemeSettings | null>(null);
   const [themes, setThemesState] = useState<SavedTheme[]>([]);
   const [barGloss, setBarGlossState] = useState(60);
+  const [animateEffects, setAnimateEffectsState] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const sheetRef = useRef(sheet);
   const presetsRef = useRef(presets);
@@ -52,6 +53,9 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       typeof gloss === "number" && Number.isFinite(gloss) ? Math.max(0, Math.min(100, gloss)) : 60;
     setBarGlossState(safeGloss);
     document.documentElement.style.setProperty("--bar-gloss", String(safeGloss / 100));
+    const animate = load<boolean>(KEYS.animateEffects, false) === true;
+    setAnimateEffectsState(animate);
+    document.documentElement.toggleAttribute("data-animate-effects", animate);
     setReady(true);
   }, []);
 
@@ -122,6 +126,12 @@ export function RpgProvider({ children }: { children: ReactNode }) {
     save(KEYS.barGloss, safe);
   }, []);
 
+  const setAnimateEffects = useCallback((enabled: boolean) => {
+    setAnimateEffectsState(enabled);
+    document.documentElement.toggleAttribute("data-animate-effects", enabled);
+    if (!save(KEYS.animateEffects, enabled)) warnFull();
+  }, []);
+
   const setThemes = useCallback((t: SavedTheme[]) => {
     setThemesState(t);
     if (!save(KEYS.themes, t)) warnFull();
@@ -174,6 +184,8 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       themes,
       setThemes,
       barGloss,
+      animateEffects,
+      setAnimateEffects,
       setBarGloss,
       history,
       pushRoll,
@@ -198,6 +210,8 @@ export function RpgProvider({ children }: { children: ReactNode }) {
       themes,
       setThemes,
       barGloss,
+      animateEffects,
+      setAnimateEffects,
       setBarGloss,
       history,
       pushRoll,

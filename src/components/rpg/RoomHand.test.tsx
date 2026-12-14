@@ -59,11 +59,14 @@ it("applies a progression rule to saved XP and advances at the next threshold", 
   );
   const savedLevel = () =>
     load<Preset[]>(KEYS.presets, [])[1]!.data.head.find((f) => f.l === "Nível")?.v;
+  fireEvent.click(screen.getByText("Configurar progressão e visual"));
   fireEvent.change(screen.getByLabelText("Progressão de nível"), { target: { value: "dnd5e" } });
   expect(savedLevel()).toBe("4");
+  expect(screen.getByText("Faltam 1.500 XP para o nível 5.")).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText("XP recebido"), { target: { value: "1500" } });
   fireEvent.click(screen.getByText("Somar XP"));
   expect(savedLevel()).toBe("5");
+  expect(screen.getByText("Faltam 7.500 XP para o nível 6.")).toBeInTheDocument();
   expect(load(KEYS.sheet, null)).toEqual(presets[0]!.data);
 });
 
@@ -75,6 +78,7 @@ it("saves a custom XP table, applies it to the character and preserves it in bac
   );
   const change = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  fireEvent.click(screen.getByText("Configurar progressão e visual"));
   change("Progressão de nível", "custom");
   change("XP acumulado por nível", "0, 100, 350, 800");
   fireEvent.click(screen.getByText("Salvar tabela"));
