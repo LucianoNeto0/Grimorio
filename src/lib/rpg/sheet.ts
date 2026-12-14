@@ -18,7 +18,15 @@ export type Section =
 
 export type SectionType = Section["type"];
 
-export type Sheet = SheetSystem & { head: HeadField[]; secs: Section[]; photo?: string };
+export const XP_RULES = ["manual", "dnd5e", "tormenta20", "custom"] as const;
+export type XpRule = (typeof XP_RULES)[number];
+export type Sheet = SheetSystem & {
+  head: HeadField[];
+  secs: Section[];
+  photo?: string;
+  xpRule?: XpRule;
+  xpThresholds?: number[];
+};
 
 export type Preset = { id: string; name: string; data: Sheet; updatedAt?: number };
 

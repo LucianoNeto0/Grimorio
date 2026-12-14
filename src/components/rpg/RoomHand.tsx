@@ -1,7 +1,15 @@
 import { useRef, useState } from "react";
 import { Check, ChevronDown, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { uid, type Sheet } from "@/lib/rpg/sheet";
+import type { Sheet, XpRule } from "@/lib/rpg/sheet";
+import {
+  applyLevel,
+  awardXp,
+  experience,
+  pendingLevel,
+  validXpTable,
+  xpRule,
+} from "@/lib/rpg/experience";
 import { RpgContext } from "@/lib/rpg/store-context";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { PALETTES, type PaletteKey } from "@/lib/rpg/theme";
@@ -189,6 +197,56 @@ export function Hand({
   );
 }
 
+function CustomXpTable({
+  values,
+  save,
+}: {
+  values?: number[] | undefined;
+  save: (values: number[]) => void;
+}) {
+  const [draft, setDraft] = useState(values?.join(", ") ?? "");
+  const [message, setMessage] = useState("");
+  return (
+    <form
+      className="mb-3 grid gap-1 text-sm"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const entries = draft.split(",").map((entry) => entry.trim());
+        const totals = entries.map(Number);
+        if (!entries.every((entry) => /^\d+$/.test(entry)) || !validXpTable(totals)) {
+          setMessage(
+            "Comece em 0 e informe pelo menos mais um total. Use inteiros em ordem crescente, separados por vírgulas.",
+          );
+          return;
+        }
+        save(totals);
+        setMessage("Tabela salva nesta ficha.");
+      }}
+    >
+      <label className="grid gap-1">
+        XP acumulado por nível
+        <input
+          className="rounded-lg border border-input bg-surface-high p-2"
+          placeholder="0, 100, 350, 800"
+          value={draft}
+          onChange={(e) => {
+            setDraft(e.target.value);
+            setMessage("");
+          }}
+        />
+      </label>
+      <small>
+        Cada valor corresponde a um nível, a partir do nível 1. O último define o nível máximo da
+        tabela.
+      </small>
+      <Button type="submit" className="justify-self-start" variant="soft" size="sm">
+        Salvar tabela
+      </Button>
+      {message && <small role="status">{message}</small>}
+    </form>
+  );
+}
+
 export function ExpandedCard({
   card,
   close,
@@ -210,7 +268,8 @@ export function ExpandedCard({
     }
     store.updateCharacter(preset.id, fn);
   };
-  const experience = card.sheet.head.find((f) => f.l.toLowerCase() === "xp")?.v || "0";
+  const totalXp = experience(card.sheet);
+  const nextLevel = pendingLevel(card.sheet);
   return (
     <RpgContext.Provider
       value={{ ...store, sheet: card.sheet, activePreset: preset, update, roomCheck: check }}
@@ -288,17 +347,12 @@ export function ExpandedCard({
             className="flex flex-wrap items-center gap-2 text-sm"
             onSubmit={(e) => {
               e.preventDefault();
-              const total = Number(experience) + Number(xp);
-              if (!Number.isSafeInteger(total)) return;
-              update((d) => {
-                const field = d.head.find((f) => f.l.toLowerCase() === "xp");
-                if (field) field.v = String(total);
-                else d.head.push({ id: uid(), l: "XP", v: String(total) });
-              });
+              if (!Number.isSafeInteger(totalXp + Number(xp))) return;
+              update((d) => awardXp(d, Number(xp)));
               setXp("");
             }}
           >
-            <strong>XP · {experience}</strong>
+            <strong>XP · {Number.isFinite(totalXp) ? totalXp : "Inválido"}</strong>
             <input
               aria-label="XP recebido"
               placeholder="XP"
@@ -315,6 +369,44 @@ export function ExpandedCard({
             </Button>
             <small>Testes aparecem para todos na sala.</small>
           </form>
+          <div className="my-2 flex flex-wrap items-center gap-2 text-sm">
+            <label>
+              Progressão de nível{" "}
+              <select
+                className="rounded-lg border border-input bg-surface-high p-2"
+                value={xpRule(card.sheet)}
+                onChange={(e) => {
+                  const rule = e.target.value as XpRule;
+                  update((d) => {
+                    d.xpRule = rule;
+                    applyLevel(d);
+                  });
+                }}
+              >
+                <option value="manual">Manual / marcos</option>
+                <option value="custom">Tabela personalizada</option>
+                <option value="dnd5e">XP de D&amp;D 5e</option>
+                <option value="tormenta20">XP de Tormenta20</option>
+              </select>
+            </label>
+            {nextLevel > 0 && (
+              <Button size="sm" variant="soft" onClick={() => update(applyLevel)}>
+                Aplicar nível {nextLevel}
+              </Button>
+            )}
+          </div>
+          {xpRule(card.sheet) === "custom" && (
+            <CustomXpTable
+              key={card.id}
+              values={card.sheet.xpThresholds}
+              save={(values) =>
+                update((d) => {
+                  d.xpThresholds = values;
+                  applyLevel(d);
+                })
+              }
+            />
+          )}
           <SheetView />
         </div>
       </div>

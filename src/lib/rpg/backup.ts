@@ -1,5 +1,14 @@
 import { z } from "zod";
-import { characterName, normalizeSheet, sameSheet, uid, type Preset, type Sheet } from "./sheet";
+import {
+  characterName,
+  normalizeSheet,
+  sameSheet,
+  uid,
+  XP_RULES,
+  type Preset,
+  type Sheet,
+} from "./sheet";
+import { validXpTable } from "./experience";
 import { isLocalRasterImage } from "./storage";
 import { SYSTEM_IDS } from "./systems/types";
 
@@ -59,6 +68,8 @@ const sheetData = z.strictObject({
   secs: z.array(sections).max(100),
   photo: z.string().refine(isLocalRasterImage).optional(),
   systemId: z.enum(SYSTEM_IDS).optional(),
+  xpRule: z.enum(XP_RULES).optional(),
+  xpThresholds: z.array(z.number()).refine(validXpTable).optional(),
   edition: short.optional(),
   systemData: z.record(short, z.union([short, finite, z.boolean(), z.null()])).optional(),
   validationStatus: z.enum(["unchecked", "valid", "review"]).optional(),
