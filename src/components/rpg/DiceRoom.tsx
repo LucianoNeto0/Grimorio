@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import {
   Copy,
   Crown,
@@ -20,6 +20,8 @@ import { DICE } from "@/lib/rpg/dice";
 import { isLocalRasterImage } from "@/lib/rpg/storage";
 import { DEFAULT_ROOM_NAME, type JoinedRoom, type Profile, type Roll } from "@/lib/rpg/room";
 import { sendRoom, useRoom } from "@/lib/rpg/useRoom";
+import { ScrambleCode } from "./motion";
+import { dialogOrigin } from "./motion-helpers";
 import { Avatar, CardPicker, ExpandedCard, Hand, type Card } from "./RoomHand";
 
 const field =
@@ -54,6 +56,7 @@ export default function DiceRoom({
 }) {
   const { sheet, activePreset, presets, ready } = useRpg();
   const [open, setOpen] = useState(false);
+  const [entryOrigin, setEntryOrigin] = useState<CSSProperties | undefined>(undefined);
   const [joining, setJoining] = useState(false);
   const [code, setCode] = useState("");
   const [nickname, setNickname] = useState("");
@@ -132,7 +135,8 @@ export default function DiceRoom({
           <Button
             key={String(join)}
             variant={join ? "outline" : "hero"}
-            onClick={() => {
+            onClick={(e) => {
+              setEntryOrigin(dialogOrigin(e.currentTarget));
               setJoining(join);
               setOpen(true);
               setError("");
@@ -149,7 +153,7 @@ export default function DiceRoom({
           if (!busy) setOpen(v);
         }}
       >
-        <DialogContent>
+        <DialogContent style={entryOrigin}>
           <DialogTitle>{joining ? "Entrar na sala" : "Criar sala de dados"}</DialogTitle>
           <DialogDescription>
             O grupo vê seu apelido, os nomes dos personagens e a miniatura do primeiro. Suas fichas
@@ -500,6 +504,8 @@ function Table({
   const [roomNameDraft, setRoomNameDraft] = useState("");
   const [selection, setSelection] = useState(ids);
   const [expanded, setExpanded] = useState("");
+  const [expandedOrigin, setExpandedOrigin] = useState<string | undefined>(undefined);
+  const [settingsOrigin, setSettingsOrigin] = useState<CSSProperties | undefined>(undefined);
   const [mode, setMode] = useState<Roll["mode"]>("normal");
   const [count, setCount] = useState("1");
   const [mod, setMod] = useState("0");
@@ -566,7 +572,8 @@ function Table({
     if (test) setExpanded("");
   }
   const invite = window.location.origin + "/dados?sala=" + session.code;
-  const openSettings = () => {
+  const openSettings = (e?: { currentTarget: HTMLElement }) => {
+    if (e?.currentTarget) setSettingsOrigin(dialogOrigin(e.currentTarget));
     setSelection(ids);
     setRoomNameDraft(state.name);
     setSettings(true);
@@ -624,7 +631,7 @@ function Table({
               )
             }
           >
-            {session.code}
+            <ScrambleCode code={session.code} />
             <Copy size={15} />
           </button>
           <Button
@@ -804,6 +811,10 @@ function Table({
                 <span
                   className={
                     "numeral text-3xl text-primary " +
+                    (!e.result.critical &&
+                    !(e.result.kept === 1 && (e.result.count === 1 || e.result.mode !== "normal"))
+                      ? "die-land "
+                      : "") +
                     (e.result.critical
                       ? "crit-pop text-5xl text-advantage"
                       : e.result.kept === 1 && (e.result.count === 1 || e.result.mode !== "normal")
@@ -884,9 +895,9 @@ function Table({
                 disabled={!connected || switching}
                 aria-label={"Rolar d" + d}
                 onClick={() => void roll(d)}
-                className="group relative grid min-h-12 place-items-center rounded-xl transition active:scale-90 disabled:opacity-40"
+                className="group relative grid min-h-12 place-items-center rounded-xl transition disabled:opacity-40"
               >
-                <span className="relative grid place-items-center transition group-hover:-translate-y-0.5">
+                <span className="die-press relative grid place-items-center group-hover:-translate-y-0.5">
                   <DieShape sides={d} />
                   <span
                     aria-hidden
@@ -929,7 +940,7 @@ function Table({
             </Button>
           </form>
         </div>
-        <Hand cards={hand} onAdd={openSettings} open={openCard} />
+        <Hand cards={hand} onAdd={openSettings} open={openCard} onOpenOrigin={setExpandedOrigin} />
         {card && (
           <ExpandedCard
             key={card.id}
@@ -937,6 +948,7 @@ function Table({
             hand={hand}
             openCard={openCard}
             onAdd={openSettings}
+            origin={expandedOrigin}
             close={() => {
               setExpanded("");
               void changeHand(ids);
@@ -945,7 +957,7 @@ function Table({
           />
         )}
         <Dialog open={settings} onOpenChange={setSettings}>
-          <DialogContent>
+          <DialogContent style={settingsOrigin}>
             <DialogTitle className="truncate">
               {roomTitle} · {session.code}
             </DialogTitle>

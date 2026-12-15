@@ -66,7 +66,7 @@ export function DiceView() {
                 type="button"
                 onClick={() => add(n, 1)}
                 className={cn(
-                  "relative flex aspect-square flex-col items-center justify-center rounded-nested border border-border bg-surface-high shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-90",
+                  "relative flex aspect-square flex-col items-center justify-center rounded-nested border border-border bg-surface-high shadow-[var(--shadow-card)] die-press transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)]",
                   pool[n] && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                 )}
               >
@@ -146,7 +146,7 @@ export function DiceView() {
             <Button
               variant="hero"
               size="xl"
-              className="flex-1"
+              className="die-press flex-1"
               onClick={() => {
                 const r = rollPool(pool, mod);
                 if (!r) {
@@ -215,7 +215,8 @@ export function DiceView() {
               />
               <span
                 className={cn(
-                  "numeral relative animate-roll-in text-7xl leading-none text-primary",
+                  "numeral relative text-7xl leading-none text-primary",
+                  !last.crit && "die-land",
                   last.crit === "max" && "crit-pop text-8xl text-advantage",
                   last.crit === "min" && "crit-pop animate-shake text-8xl text-life",
                 )}

@@ -28,6 +28,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { DICE, rollCheck, sheetRollModifier } from "@/lib/rpg/dice";
 import { BAR_COLORS, clampBar, clone, uid, type NumRow, type Section } from "@/lib/rpg/sheet";
 import { useRpg } from "@/lib/rpg/useRpg";
+
+import { AnimatedNumber } from "./motion";
 import { cn } from "@/lib/utils";
 
 import { showRoll } from "./rollToast";
@@ -336,7 +338,7 @@ function BarSection({
               <div className="mb-2 flex items-baseline justify-between">
                 <span className="font-semibold">{r.l}</span>
                 <span className="numeral text-2xl">
-                  {r.v}
+                  <AnimatedNumber value={r.v} />
                   <span className="text-sm font-medium text-muted-foreground"> / {r.max}</span>
                 </span>
               </div>

@@ -15,6 +15,8 @@ import { RpgContext } from "@/lib/rpg/store-context";
 import { useRpg } from "@/lib/rpg/useRpg";
 import { PALETTES, type PaletteKey } from "@/lib/rpg/theme";
 import { isLocalRasterImage } from "@/lib/rpg/storage";
+import { AnimatedNumber } from "./motion";
+import { calmMotion, cardOrigin } from "./motion-helpers";
 import { SheetView } from "./SheetView";
 
 export type Card = { id: string; name: string; sheet: Sheet };
@@ -74,10 +76,12 @@ export function Hand({
   cards,
   open,
   onAdd,
+  onOpenOrigin,
 }: {
   cards: Card[];
   open: (c: Card) => void;
   onAdd?: () => void;
+  onOpenOrigin?: (origin: string | undefined) => void;
 }) {
   const single = cards.length === 1;
   return (
@@ -111,7 +115,10 @@ export function Hand({
             <button
               title={card.name}
               aria-label={"Abrir ficha de " + card.name}
-              onClick={() => open(card)}
+              onClick={(e) => {
+                onOpenOrigin?.(cardOrigin(e.currentTarget));
+                open(card);
+              }}
               className={
                 "panel animate-card-in block overflow-hidden text-left shadow-[var(--shadow-lift)] transition duration-200 hover:-translate-y-2 hover:border-primary focus-visible:-translate-y-2 focus-visible:border-primary " +
                 (single ? "w-44 sm:w-48" : "w-28 sm:w-32")
@@ -153,7 +160,7 @@ export function Hand({
                   <span className="flex items-baseline justify-between gap-1 text-xs">
                     <span className="font-semibold text-muted-foreground">{hp.l}</span>
                     <strong className="numeral text-sm text-life">
-                      {hp.v}/{hp.max}
+                      <AnimatedNumber value={hp.v} />/{hp.max}
                     </strong>
                   </span>
                   <span className="mt-1 block h-1.5 rounded-full bg-muted">
@@ -259,6 +266,7 @@ export function ExpandedCard({
   onAdd,
   close,
   check,
+  origin,
 }: {
   card: Card;
   hand?: Card[];
@@ -266,10 +274,23 @@ export function ExpandedCard({
   onAdd?: () => void;
   close: () => void;
   check: (test: string, sides: number, mod: number) => void;
+  origin?: string | undefined;
 }) {
   const store = useRpg();
   const [xp, setXp] = useState("");
   const [drag, setDrag] = useState(0);
+  const [closing, setClosing] = useState(false);
+  /* Recolhe de volta para a carta tocada antes de fechar de verdade. No
+     modo calmo fecha direto, só com o fade do CSS. */
+  const shrinkAndClose = () => {
+    if (closing) return;
+    if (calmMotion()) {
+      close();
+      return;
+    }
+    setClosing(true);
+    window.setTimeout(close, 220);
+  };
   const dragStart = useRef<number | null>(null);
   const preset = store.presets.find((p) => p.id === card.id);
   const update = (fn: (sheet: Sheet) => void) => {
@@ -294,8 +315,12 @@ export function ExpandedCard({
       value={{ ...store, sheet: card.sheet, activePreset: preset, update, roomCheck: check }}
     >
       <div
-        className="animate-sheet-up fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background"
+        className={
+          (closing ? "animate-sheet-shrink " : "animate-sheet-grow ") +
+          "fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-background"
+        }
         style={{
+          transformOrigin: origin ?? "50% 100%",
           transform: drag ? "translateY(" + drag + "px)" : undefined,
           transition: dragStart.current === null ? "transform 0.2s" : undefined,
           backgroundImage:
@@ -315,7 +340,7 @@ export function ExpandedCard({
               if (dragStart.current !== null) setDrag(Math.max(0, e.clientY - dragStart.current));
             }}
             onPointerUp={() => {
-              if (drag > 90) close();
+              if (drag > 90) shrinkAndClose();
               dragStart.current = null;
               setDrag(0);
             }}
@@ -340,7 +365,7 @@ export function ExpandedCard({
                   <div className="flex justify-between gap-1 text-[10px] font-bold">
                     <span>{life.l}</span>
                     <span>
-                      {life.v}/{life.max}
+                      <AnimatedNumber value={Number(life.v)} />/{life.max}
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 rounded-full bg-muted">
@@ -357,7 +382,7 @@ export function ExpandedCard({
               )}
 
               <Button
-                onClick={close}
+                onClick={shrinkAndClose}
                 size="sm"
                 variant="outline"
                 className="col-start-3 row-start-1 min-h-11 rounded-full sm:min-h-0"

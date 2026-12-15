@@ -715,3 +715,78 @@ body:has(.room-open) header,
 body:has(.room-open) nav[aria-label="Seções"] {
   display: none;
 }
+
+/* Origem do toque: a ficha expandida cresce a partir da carta tocada na mão
+   e recolhe de volta para ela. O ponto de origem vem do toque, em
+   transform-origin inline. Abaixo de 300ms para não atrasar o jogo. */
+.animate-sheet-grow {
+  animation: sheet-grow 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes sheet-grow {
+  0% {
+    transform: translateY(28px) scale(0.9);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+.animate-sheet-shrink {
+  animation: sheet-shrink 0.22s cubic-bezier(0.5, 0, 0.8, 0.4) forwards;
+}
+@keyframes sheet-shrink {
+  0% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(28px) scale(0.9);
+    opacity: 0;
+  }
+}
+
+/* Dado com peso: antecipação pequena ao apertar, um recuo rápido antes de
+   rolar, e o resultado pousa achatando e esticando de leve no impacto.
+   É só visual, o pedido de rolagem sai na hora. */
+.die-press {
+  transition: transform 0.12s ease-out;
+}
+.die-press:active {
+  transform: translateY(2px) scale(0.88) rotate(-4deg);
+}
+.die-land {
+  animation: die-land 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+@keyframes die-land {
+  0% {
+    transform: translateY(-14px) scale(0.7, 1.18);
+    opacity: 0;
+  }
+  55% {
+    transform: translateY(0) scale(1.14, 0.82);
+    opacity: 1;
+  }
+  78% {
+    transform: scale(0.96, 1.05);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+/* Modo calmo: origem do toque e dado com peso viram só fade curto, sem
+   escala nem deslocamento. */
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-animate-effects]) .animate-sheet-grow,
+  :root:not([data-animate-effects]) .animate-sheet-shrink,
+  :root:not([data-animate-effects]) .die-land {
+    animation: crit-fade 0.2s ease-out;
+  }
+  :root:not([data-animate-effects]) .die-press {
+    transition: none;
+  }
+  :root:not([data-animate-effects]) .die-press:active {
+    transform: none;
+  }
+}
