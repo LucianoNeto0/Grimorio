@@ -5,7 +5,7 @@ import { computeBackoffMs, sleepWithSignal } from "./retry";
 import { logAiEvent } from "./telemetry";
 import type { LlmProvider } from "./provider";
 import type { GeneratedCharacter, GenerateResult } from "./types";
-import { createNvidiaProvider } from "./providers/nvidia";
+import { createCloudflareProvider, DEFAULT_CLOUDFLARE_MODEL } from "./providers/cloudflare";
 import { createGroqProvider } from "./providers/groq";
 import { buildSystemPrompt, correctionFeedback } from "../systems/prompt";
 import { resolveGeneration, type GenerationInput } from "../systems/registry";
@@ -48,10 +48,7 @@ async function runProvider(
       : 1;
   const baseMs = positiveInt(process.env["AI_BACKOFF_BASE_MS"], 1000);
   const maxBackoffMs = positiveInt(process.env["AI_BACKOFF_MAX_MS"], 4000);
-  const providerTimeoutMs = positiveInt(
-    process.env["AI_PROVIDER_TIMEOUT_MS"],
-    provider.name === "nvidia" ? 25_000 : 8000,
-  );
+  const providerTimeoutMs = positiveInt(process.env["AI_PROVIDER_TIMEOUT_MS"], 8000);
 
   for (let attempt = 0; attempt <= retries && budget.remaining > 0; attempt++) {
     const remaining = deadlineAt - Date.now();
@@ -182,13 +179,20 @@ export async function generateWithGroq(
 
   const key = process.env["GROQ_API_KEY"]?.trim();
   const model = process.env["GROQ_MODEL"]?.trim();
-  const nvidiaKey = process.env["NVIDIA_API_KEY"]?.trim() || process.env["NGC_API_KEY"]?.trim();
-  const nvidiaModel =
-    process.env["NVIDIA_MODELS"]?.split(",")[0]?.trim() ||
-    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
+  const cloudflareToken = process.env["CLOUDFLARE_API_TOKEN"]?.trim();
+  const cloudflareAccountId = process.env["CLOUDFLARE_ACCOUNT_ID"]?.trim();
+  const cloudflareModel = process.env["CLOUDFLARE_MODEL"]?.trim() || DEFAULT_CLOUDFLARE_MODEL;
   const providers: LlmProvider[] = [];
   if (key && model) providers.push(createGroqProvider(key, model, selection.profile));
-  if (nvidiaKey) providers.push(createNvidiaProvider(nvidiaKey, nvidiaModel));
+  if (cloudflareToken && cloudflareAccountId)
+    providers.push(
+      createCloudflareProvider(
+        cloudflareToken,
+        cloudflareAccountId,
+        cloudflareModel,
+        selection.profile,
+      ),
+    );
   if (!providers.length) {
     return {
       ok: false,

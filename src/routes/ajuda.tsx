@@ -220,9 +220,9 @@ function HelpView() {
           limpar os dados ou trocar de dispositivo. O arquivo contém suas fichas e fotos.
         </p>
         <p className="mt-3 text-sm text-muted-foreground">
-          Ao gerar com IA na web, sua ideia, sistema e nível são enviados à Groq para montar o
-          rascunho. Evite incluir dados pessoais no pedido. A ficha editada, as fotos e os temas
-          ficam no armazenamento deste navegador ou aparelho.
+          Ao gerar com IA na web, sua ideia, sistema e nível são enviados à Groq, ou à Cloudflare
+          como reserva, para montar o rascunho. Evite incluir dados pessoais no pedido. A ficha
+          editada, as fotos e os temas ficam no armazenamento deste navegador ou aparelho.
         </p>
         {import.meta.env.VITE_ENABLE_WEB_ANALYTICS ? (
           <p className="mt-3 text-sm text-muted-foreground">

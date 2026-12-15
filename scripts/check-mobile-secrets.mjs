@@ -5,27 +5,21 @@ import process from "node:process";
 const root = resolve(process.argv[2] || "dist/mobile/client");
 const identifiers = [
   /ABLY_API_KEY/i,
-  /GEMINI_API_KEY/i,
+  /CLOUDFLARE_API_TOKEN/i,
   /GROQ_API_KEY/i,
-  /NVIDIA_API_KEY/i,
-  /OPENROUTER_API_KEY/i,
   /UPSTASH_REDIS_REST_(?:URL|TOKEN|KV_REST_API_(?:URL|TOKEN))/i,
 ];
 const forbidden = [
   ...(process.argv.includes("--values-only") ? [] : identifiers),
   /AIza[0-9A-Za-z_-]{30,}/,
   /gsk_[A-Za-z0-9]{20,}/,
-  /nvapi-[A-Za-z0-9_-]{20,}/,
-  /sk-or-v1-[A-Fa-f0-9]{32,}/,
   /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/,
   /(?:gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,})/,
 ];
 const configuredSecrets = [
   "ABLY_API_KEY",
   "GROQ_API_KEY",
-  "GEMINI_API_KEY",
-  "NVIDIA_API_KEY",
-  "OPENROUTER_API_KEY",
+  "CLOUDFLARE_API_TOKEN",
   "UPSTASH_REDIS_REST_TOKEN",
   "UPSTASH_REDIS_REST_KV_REST_API_TOKEN",
 ]
