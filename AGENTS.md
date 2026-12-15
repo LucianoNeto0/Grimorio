@@ -8,3 +8,4 @@
 - Preserve separate release targets in the same repository: Vercel web builds include server-side AI; APK builds use `npm run build:apk` and must exclude AI client code and server secrets. Mark commits `[web]`, `[apk]`, or `[ambos]` so deploy automation routes them correctly; unmarked commits default to web only.
 - Do not hand-edit generated files such as `src/routeTree.gen.ts`.
 - `vite.config.ts` explicitly configures TanStack Start, Tailwind, React, and Nitro for Vercel. Preserve the custom server entry and import protection when changing it.
+- Visual changes follow docs/design-checklist.md: concentric radius, translucent borders, OKLCH gradients, touch origin, calm mode, and the tab icons stay exactly as they are.

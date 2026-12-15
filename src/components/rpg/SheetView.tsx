@@ -11,7 +11,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { experience } from "@/lib/rpg/experience";
 import { normalizeTerm, SYSTEMS } from "@/lib/rpg/systems/catalog";
 
@@ -28,6 +28,8 @@ import { clone, newSection, uid, type HeadField, type SectionType } from "@/lib/
 import { useRpg } from "@/lib/rpg/useRpg";
 
 import { AiDialog } from "./AiDialog";
+import { AnimatedNumber } from "./motion";
+import { dialogOrigin } from "./motion-helpers";
 import { Loading } from "./AppShell";
 import { Portrait } from "./Portrait";
 import { SectionCard } from "./SheetSections";
@@ -43,6 +45,7 @@ const NEW_SECTIONS: { type: SectionType; label: string; icon: typeof Hash }[] = 
 export function SheetView({ children }: { children?: ReactNode } = {}) {
   const { ready, sheet, update, activePreset, roomCheck } = useRpg();
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiOrigin, setAiOrigin] = useState<CSSProperties | undefined>(undefined);
   const [addSectionOpen, setAddSectionOpen] = useState(false);
 
   if (!ready) return <Loading />;
@@ -54,7 +57,13 @@ export function SheetView({ children }: { children?: ReactNode } = {}) {
       {!roomCheck && (
         <div className="flex flex-wrap items-center gap-2">
           {aiEnabled && (
-            <Button variant="arcane" onClick={() => setAiOpen(true)}>
+            <Button
+              variant="arcane"
+              onClick={(e) => {
+                setAiOrigin(dialogOrigin(e.currentTarget));
+                setAiOpen(true);
+              }}
+            >
               <Sparkles /> Criar com IA
             </Button>
           )}
@@ -131,7 +140,7 @@ export function SheetView({ children }: { children?: ReactNode } = {}) {
         <Plus className="size-5" />
       </Button>
 
-      {aiEnabled && <AiDialog open={aiOpen} onOpenChange={setAiOpen} />}
+      {aiEnabled && <AiDialog open={aiOpen} onOpenChange={setAiOpen} origin={aiOrigin} />}
     </div>
   );
 }
@@ -325,7 +334,9 @@ function IdentityFields() {
             {roomCheck && !editing && !fields.some((f) => normalizeTerm(f.l) === "xp") && (
               <div>
                 <p className="eyebrow">Experiência</p>
-                <strong>{experience(sheet)} XP</strong>
+                <strong>
+                  <AnimatedNumber value={experience(sheet)} /> XP
+                </strong>
               </div>
             )}
             {roomCheck && !editing && !fields.some((f) => normalizeTerm(f.l) === "sistema") && (

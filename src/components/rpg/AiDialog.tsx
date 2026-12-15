@@ -1,6 +1,6 @@
 import { useServerFn } from "@tanstack/react-start";
 import { CircleAlert, Loader2, Sparkles, Wand2 } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, type CSSProperties } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -65,9 +65,11 @@ const errorMessages: Record<AiErrorCategory, string> = {
 export function AiDialog({
   open,
   onOpenChange,
+  origin,
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  origin?: CSSProperties | undefined;
 }) {
   const { sheet, replaceSheet, setActiveId } = useRpg();
   const generate = useServerFn(generateCharacter);
@@ -220,7 +222,10 @@ export function AiDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !loading && onOpenChange(v)}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-panel sm:max-w-lg">
+      <DialogContent
+        className="max-h-[90dvh] overflow-y-auto rounded-panel sm:max-w-lg"
+        style={origin}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 font-display text-xl">
             <span className="grid size-10 shrink-0 place-items-center rounded-nested bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklch,var(--arcane)_55%,transparent)]">
