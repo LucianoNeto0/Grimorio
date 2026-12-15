@@ -83,7 +83,7 @@ export function ThemeView() {
           {COLOR_FIELDS.map(({ key, label }) => (
             <label
               key={key}
-              className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-border bg-surface-high px-3.5 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
+              className="flex cursor-pointer items-center justify-between gap-3 rounded-nested border border-border bg-surface-high px-3.5 py-2.5 shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
             >
               <span className="flex items-center gap-2.5 text-sm font-semibold">
                 <span
@@ -170,7 +170,7 @@ export function ThemeView() {
             className="bar-gloss h-full w-3/4 rounded-full"
             style={{
               background:
-                "linear-gradient(90deg, var(--life), color-mix(in oklab, var(--life) 70%, var(--card)))",
+                "linear-gradient(in oklch 90deg, var(--life), color-mix(in oklch, var(--life) 70%, var(--card)))",
               ["--bar-color" as string]: "var(--life)",
             }}
           />
@@ -248,7 +248,7 @@ export function ThemeView() {
               return (
                 <li
                   key={s.id}
-                  className="animate-rise-in flex items-center gap-3 rounded-2xl border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
+                  className="animate-rise-in flex items-center gap-3 rounded-nested border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
                   style={{ animationDelay: `${Math.min(i, 6) * 50}ms` }}
                 >
                   <span aria-hidden="true" className="flex shrink-0 -space-x-1.5">
@@ -309,7 +309,7 @@ function ThemeCard({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "relative overflow-hidden rounded-2xl border-2 border-border text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 active:scale-[0.98]",
+        "relative overflow-hidden rounded-nested border-2 border-border text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 active:scale-[0.98]",
         active && "border-primary shadow-[var(--shadow-glow)] ring-2 ring-primary/40",
       )}
     >

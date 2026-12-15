@@ -220,10 +220,10 @@ export function AiDialog({
 
   return (
     <Dialog open={open} onOpenChange={(v) => !loading && onOpenChange(v)}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-2xl sm:max-w-lg">
+      <DialogContent className="max-h-[90dvh] overflow-y-auto rounded-panel sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2.5 font-display text-xl">
-            <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--arcane)_55%,transparent)]">
+            <span className="grid size-10 shrink-0 place-items-center rounded-nested bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklch,var(--arcane)_55%,transparent)]">
               <Sparkles className="size-5" />
             </span>
             Criar personagem com IA
@@ -248,7 +248,7 @@ export function AiDialog({
                 onChange={(e) => setIdea(e.target.value)}
                 placeholder="Ex.: Quero lutar corpo a corpo. Que raça e classe você sugere?"
                 aria-describedby="ai-idea-help"
-                className="mt-1.5 min-h-24 rounded-2xl bg-surface-high focus-visible:border-arcane focus-visible:ring-arcane/40"
+                className="mt-1.5 min-h-24 rounded-nested bg-surface-high focus-visible:border-arcane focus-visible:ring-arcane/40"
               />
               <p id="ai-idea-help" className="mt-1 text-xs text-muted-foreground">
                 Uma pergunta ou um estilo de jogo já basta. Se você já escolheu nome, raça, classe
@@ -291,7 +291,7 @@ export function AiDialog({
                     className={cn(
                       "rounded-full border border-border bg-surface-high px-3.5 py-2 text-sm font-semibold transition-all hover:border-arcane/60 active:scale-95",
                       systemId === id &&
-                        "border-arcane bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--arcane)_55%,transparent)]",
+                        "border-arcane bg-arcane text-arcane-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklch,var(--arcane)_55%,transparent)]",
                     )}
                   >
                     {SYSTEMS[id].label}
@@ -300,7 +300,7 @@ export function AiDialog({
               </div>
             </div>
 
-            <div className="flex items-center justify-between rounded-2xl border border-border bg-surface-high px-4 py-2.5">
+            <div className="flex items-center justify-between rounded-nested border border-border bg-surface-high px-4 py-2.5">
               <span className="font-semibold">Nível</span>
               <div className="flex items-center gap-2">
                 <Button
@@ -328,7 +328,7 @@ export function AiDialog({
             {error && (
               <div
                 role="alert"
-                className="animate-feed-in space-y-2 rounded-2xl border border-life/40 bg-life/10 px-4 py-3 text-sm text-life"
+                className="animate-feed-in space-y-2 rounded-nested border border-life/40 bg-life/10 px-4 py-3 text-sm text-life"
               >
                 <p className="flex items-start gap-2">
                   <CircleAlert className="mt-0.5 size-4 shrink-0" />
@@ -374,7 +374,7 @@ export function AiDialog({
             {loading && (
               <div
                 aria-live="polite"
-                className="space-y-2 rounded-2xl border border-arcane/30 bg-arcane-soft/40 p-4"
+                className="space-y-2 rounded-nested border border-arcane/30 bg-arcane-soft/40 p-4"
               >
                 <div className="h-4 w-2/5 animate-pulse rounded-full bg-arcane/30" />
                 <div className="h-3 w-4/5 animate-pulse rounded-full bg-arcane/20" />
@@ -469,7 +469,7 @@ export function AiDialog({
                     {matchingCards.map((starter) => (
                       <div
                         key={starter.id}
-                        className="space-y-2 rounded-2xl border border-border bg-surface-high p-3.5 text-sm shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
+                        className="space-y-2 rounded-nested border border-border bg-surface-high p-3.5 text-sm shadow-[var(--shadow-card)] transition-colors hover:border-primary/50"
                       >
                         <div>
                           <p className="font-display text-base font-semibold">
@@ -539,7 +539,7 @@ export function AiDialog({
           </div>
         ) : (
           <div className="animate-rise-in space-y-4">
-            <div className="relative overflow-hidden rounded-2xl border border-arcane/30 bg-muted/60 p-4">
+            <div className="relative overflow-hidden rounded-nested border border-arcane/30 bg-muted/60 p-4">
               <div
                 aria-hidden="true"
                 className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-arcane-soft blur-2xl"

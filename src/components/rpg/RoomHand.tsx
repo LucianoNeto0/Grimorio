@@ -81,7 +81,7 @@ export function Hand({
 }) {
   const single = cards.length === 1;
   return (
-    <div className="flex shrink-0 items-end justify-center-safe gap-2 overflow-x-auto px-2 py-3 hand-fan:gap-0 hand-fan:overflow-visible hand-fan:px-1 hand-fan:pb-5">
+    <div className="scroll-fade-x flex shrink-0 items-end justify-center-safe gap-2 overflow-x-auto px-2 py-3 hand-fan:gap-0 hand-fan:overflow-visible hand-fan:px-1 hand-fan:pb-5 hand-fan:[mask-image:none]">
       {cards.map((card, i) => {
         const offset = i - (cards.length - 1) / 2;
         const bar = card.sheet.secs.find((s) => s.type === "bar");
@@ -182,7 +182,7 @@ export function Hand({
             type="button"
             onClick={onAdd}
             aria-label="Adicionar outra ficha à mão"
-            className="flex h-40 w-24 flex-col items-center justify-center gap-1.5 rounded-[calc(var(--radius)+4px)] border border-dashed border-primary/60 bg-primary-soft/40 px-2 text-center text-primary transition duration-200 hover:-translate-y-2 hover:border-primary hover:bg-primary-soft sm:w-28"
+            className="flex h-40 w-24 flex-col items-center justify-center gap-1.5 rounded-panel border border-dashed border-primary/60 bg-primary-soft/40 px-2 text-center text-primary transition duration-200 hover:-translate-y-2 hover:border-primary hover:bg-primary-soft sm:w-28"
           >
             <span className="grid size-10 place-items-center rounded-full border border-dashed border-primary/60">
               <Plus size={18} />
@@ -299,7 +299,7 @@ export function ExpandedCard({
           transform: drag ? "translateY(" + drag + "px)" : undefined,
           transition: dragStart.current === null ? "transform 0.2s" : undefined,
           backgroundImage:
-            "linear-gradient(color-mix(in oklab, var(--background) var(--bg-dim), transparent), color-mix(in oklab, var(--background) var(--bg-dim), transparent)), var(--bg-image)",
+            "linear-gradient(color-mix(in oklch, var(--background) var(--bg-dim), transparent), color-mix(in oklch, var(--background) var(--bg-dim), transparent)), var(--bg-image)",
           backgroundSize: "cover",
           backgroundPosition: "center",
           backgroundAttachment: "fixed",
@@ -366,7 +366,7 @@ export function ExpandedCard({
               </Button>
             </div>
           </div>
-          <section className="rounded-2xl border bg-background/60 p-3 sm:p-4">
+          <section className="rounded-nested border bg-background/60 p-3 sm:p-4">
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="font-display text-sm font-bold tracking-wide text-primary uppercase">
                 Suas fichas na sala
@@ -383,7 +383,7 @@ export function ExpandedCard({
                 </Button>
               )}
             </div>
-            <div className="mt-3 flex gap-2 overflow-x-auto py-1 sm:flex-wrap">
+            <div className="scroll-fade-x mt-3 flex gap-2 overflow-x-auto py-1 sm:flex-wrap sm:[mask-image:none]">
               {hand.map((c, i) => (
                 <button
                   key={c.id}
@@ -400,7 +400,7 @@ export function ExpandedCard({
             </div>
           </section>
           <SheetView>
-            <section className="space-y-2 rounded-2xl border bg-background/60 p-3 sm:p-4">
+            <section className="space-y-2 rounded-nested border bg-background/60 p-3 sm:p-4">
               <label className="eyebrow" htmlFor="room-xp-award">
                 XP ganho na sessão
               </label>

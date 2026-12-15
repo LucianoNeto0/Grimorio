@@ -32,6 +32,9 @@
   --radius-2xl: calc(var(--radius) + 8px);
   --radius-3xl: calc(var(--radius) + 12px);
   --radius-4xl: calc(var(--radius) + 16px);
+  --radius-panel: var(--radius-panel);
+  --radius-nested: var(--radius-nested);
+  --radius-nested-sm: var(--radius-nested-sm);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -161,33 +164,38 @@
 :root,
 [data-theme] {
   --radius: 0.9rem;
+  /* Raio concêntrico: painel por fora, cartão aninhado por dentro já
+     descontando o respiro entre os dois, com piso para não ficar quadrado. */
+  --radius-panel: calc(var(--radius) + 4px);
+  --radius-nested: max(0.625rem, calc(var(--radius-panel) - 0.75rem));
+  --radius-nested-sm: max(0.5rem, calc(var(--radius-nested) - 0.25rem));
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
-  --primary-soft: color-mix(in oklab, var(--primary) 15%, var(--card));
+  --primary-soft: color-mix(in oklch, var(--primary) 15%, var(--card));
   /* Dourado-claro do guia: o acento clareado em direção ao texto. */
-  --primary-bright: color-mix(in oklab, var(--primary) 78%, var(--foreground));
+  --primary-bright: color-mix(in oklch, var(--primary) 78%, var(--foreground));
   /* Superfície-alta do guia: cartão dentro de cartão, campos e botões de dado. */
-  --surface-high: color-mix(in oklab, var(--foreground) 6%, var(--card));
+  --surface-high: color-mix(in oklch, var(--foreground) 6%, var(--card));
   /* Roxo arcano: clima e Criar com IA, nunca cor de comando. */
   --arcane: #7c3aed;
   --arcane-foreground: #f5f0ff;
-  --arcane-soft: color-mix(in oklab, var(--arcane) 26%, transparent);
+  --arcane-soft: color-mix(in oklch, var(--arcane) 26%, transparent);
   /* Cores de estado do guia, iguais em todos os temas. */
   --life: #e5484d;
   --mana: #2dd4bf;
   --advantage: #34d399;
   --secondary: var(--surface-high);
   --secondary-foreground: var(--foreground);
-  --muted: color-mix(in oklab, var(--foreground) 5%, var(--card));
-  --muted-foreground: color-mix(in oklab, var(--foreground) 64%, var(--card));
-  --accent: color-mix(in oklab, var(--primary) 12%, var(--card));
+  --muted: color-mix(in oklch, var(--foreground) 5%, var(--card));
+  --muted-foreground: color-mix(in oklch, var(--foreground) 64%, var(--card));
+  --accent: color-mix(in oklch, var(--primary) 12%, var(--card));
   --accent-foreground: var(--foreground);
   --destructive: var(--life);
   --destructive-foreground: oklch(0.98 0.01 80);
   --success: var(--advantage);
-  --border: color-mix(in oklab, var(--foreground) 13%, var(--card));
-  --input: color-mix(in oklab, var(--foreground) 18%, var(--card));
+  --border: color-mix(in oklch, var(--foreground) 16%, transparent);
+  --input: color-mix(in oklch, var(--foreground) 22%, transparent);
   --ring: var(--primary);
   --chart-1: var(--primary);
   --chart-2: oklch(0.6 0.118 184.704);
@@ -208,7 +216,7 @@
     0 8px 24px -16px color-mix(in oklab, var(--foreground) 35%, transparent);
   --shadow-lift: 0 18px 40px -18px color-mix(in oklab, var(--foreground) 45%, transparent);
   --shadow-glow: 0 10px 30px -10px color-mix(in oklab, var(--primary) 55%, transparent);
-  --gradient-primary: linear-gradient(135deg, var(--primary), var(--primary-bright));
+  --gradient-primary: linear-gradient(in oklch 135deg, var(--primary), var(--primary-bright));
 
   /* Optional background image set by the Visual tab */
   --bg-image: none;
@@ -267,7 +275,7 @@
   .panel {
     background-color: var(--card);
     border: 1px solid var(--border);
-    border-radius: calc(var(--radius) + 4px);
+    border-radius: var(--radius-panel);
     box-shadow: var(--shadow-card);
   }
 
@@ -285,8 +293,8 @@
     display: inline-flex;
     align-items: center;
     border-radius: 999px;
-    border: 1px solid color-mix(in oklab, var(--primary) 45%, transparent);
-    background-color: color-mix(in oklab, var(--primary) 12%, transparent);
+    border: 1px solid color-mix(in oklch, var(--primary) 45%, transparent);
+    background-color: color-mix(in oklch, var(--primary) 12%, transparent);
     padding: 0.125rem 0.5rem;
     font-size: 0.6875rem;
     font-weight: 700;
@@ -333,9 +341,9 @@
     flex-direction: column;
     align-items: center;
     gap: 0.375rem;
-    border: 1px dashed color-mix(in oklab, var(--foreground) 22%, transparent);
-    border-radius: calc(var(--radius) + 2px);
-    background-color: color-mix(in oklab, var(--foreground) 3%, transparent);
+    border: 1px dashed color-mix(in oklch, var(--foreground) 22%, transparent);
+    border-radius: var(--radius-nested);
+    background-color: color-mix(in oklch, var(--foreground) 3%, transparent);
     padding: 1.25rem 1rem;
     text-align: center;
     color: var(--muted-foreground);
@@ -489,13 +497,13 @@
   box-shadow:
     0 0 calc(10px * var(--bar-gloss, 0.6))
       color-mix(
-        in oklab,
+        in oklch,
         var(--bar-color, var(--life)) calc(var(--bar-gloss, 0.6) * 85%),
         transparent
       ),
     0 0 calc(26px * var(--bar-gloss, 0.6))
       color-mix(
-        in oklab,
+        in oklch,
         var(--bar-color, var(--life)) calc(var(--bar-gloss, 0.6) * 45%),
         transparent
       );
@@ -548,6 +556,97 @@
   :root:not([data-animate-effects]) .bar-gloss::before,
   :root:not([data-animate-effects]) .bar-gloss::after {
     animation: none;
+  }
+}
+
+/* Lista horizontal com fade nas bordas: indica que há mais para o lado sem
+   cortar seco. Onde o navegador entende a linha do tempo de rolagem, o fade
+   some na borda em que a lista já chegou, então primeiro e último item
+   aparecem inteiros no começo e no fim. Sem suporte, fade curto dos dois
+   lados. A máscara não captura toque e a rolagem continua normal. */
+@property --scroll-fade-left {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1.25rem;
+}
+@property --scroll-fade-right {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 1.25rem;
+}
+.scroll-fade-x {
+  --scroll-fade-left: 1.25rem;
+  --scroll-fade-right: 1.25rem;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--scroll-fade-left),
+    black calc(100% - var(--scroll-fade-right)),
+    transparent
+  );
+}
+@supports (animation-timeline: scroll()) {
+  .scroll-fade-x {
+    animation: scroll-fade-x linear both;
+    animation-timeline: scroll(self inline);
+  }
+  @keyframes scroll-fade-x {
+    0% {
+      --scroll-fade-left: 0px;
+      --scroll-fade-right: 1.25rem;
+    }
+    12%,
+    88% {
+      --scroll-fade-left: 1.25rem;
+      --scroll-fade-right: 1.25rem;
+    }
+    100% {
+      --scroll-fade-left: 1.25rem;
+      --scroll-fade-right: 0px;
+    }
+  }
+}
+
+/* Feedback exagerado só no momento importante: crítico e falha crítica
+   entram com escala suave e brilho forte na cor de estado, abaixo de 300ms.
+   Rolagem normal não usa estas classes e continua discreta. */
+.crit-pop {
+  animation: crit-pop 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+}
+@keyframes crit-pop {
+  0% {
+    transform: scale(0.82);
+    opacity: 0.4;
+  }
+  60% {
+    transform: scale(1.07);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.crit-glow-max {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--advantage) 55%, transparent),
+    0 0 26px -4px color-mix(in oklch, var(--advantage) 65%, transparent);
+}
+.crit-glow-min {
+  box-shadow:
+    0 0 0 1px color-mix(in oklch, var(--life) 55%, transparent),
+    0 0 26px -4px color-mix(in oklch, var(--life) 65%, transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-animate-effects]) .crit-pop {
+    animation: crit-fade 0.2s ease-out;
+  }
+  @keyframes crit-fade {
+    0% {
+      opacity: 0.4;
+    }
+    100% {
+      opacity: 1;
+    }
   }
 }
 

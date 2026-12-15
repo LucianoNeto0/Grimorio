@@ -18,7 +18,7 @@ export function Portrait({ compact = false }: { compact?: boolean }) {
       <button
         type="button"
         onClick={() => input.current?.click()}
-        className={`group relative grid ${compact ? "aspect-[4/5] w-full sm:h-48 sm:w-38" : "h-40 w-32 sm:h-48 sm:w-38"} place-items-center overflow-hidden rounded-[1rem] border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]`}
+        className={`group relative grid ${compact ? "aspect-[4/5] w-full sm:h-48 sm:w-38" : "h-40 w-32 sm:h-48 sm:w-38"} place-items-center overflow-hidden rounded-nested border-2 border-primary bg-primary-soft text-primary shadow-[var(--shadow-glow)] transition-transform hover:-translate-y-0.5 active:scale-[0.98]`}
         aria-label={
           isLocalRasterImage(sheet.photo)
             ? "Trocar foto do personagem"
