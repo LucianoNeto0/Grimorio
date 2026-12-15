@@ -5,4 +5,4 @@ useDefault = true
 
 [allowlist]
 description = "Chave falsa de exemplo usada só nos testes da sala de dados"
-regexes = ['''demo\.key:secret''']
+regexes = ['''segredo-inventado-[0-9]+''']
