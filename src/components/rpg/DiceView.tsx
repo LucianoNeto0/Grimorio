@@ -66,7 +66,7 @@ export function DiceView() {
                 type="button"
                 onClick={() => add(n, 1)}
                 className={cn(
-                  "relative flex aspect-square flex-col items-center justify-center rounded-2xl border border-border bg-surface-high shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-90",
+                  "relative flex aspect-square flex-col items-center justify-center rounded-nested border border-border bg-surface-high shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-[var(--shadow-lift)] active:scale-90",
                   pool[n] && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                 )}
               >
@@ -113,7 +113,7 @@ export function DiceView() {
             )}
           </div>
 
-          <div className="mt-3 flex items-center justify-between rounded-2xl border border-border bg-surface-high px-4 py-2.5">
+          <div className="mt-3 flex items-center justify-between rounded-nested border border-border bg-surface-high px-4 py-2.5">
             <span className="font-semibold">Modificador</span>
             <div className="flex items-center gap-2">
               <Button
@@ -172,7 +172,7 @@ export function DiceView() {
             </Button>
           </div>
           <div
-            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-high px-4 py-2.5"
+            className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-nested border border-border bg-surface-high px-4 py-2.5"
             data-tour="dice-advantage"
           >
             <span className="text-sm font-semibold">Dado de vantagem/desvantagem</span>
@@ -203,7 +203,11 @@ export function DiceView() {
           {last && (
             <div
               key={last.key}
-              className="relative mt-5 flex flex-col items-center gap-1 overflow-hidden rounded-2xl border border-primary/40 bg-primary-soft py-6 text-center shadow-[var(--shadow-glow)]"
+              className={cn(
+                "relative mt-5 flex flex-col items-center gap-1 overflow-hidden rounded-nested border border-primary/40 bg-primary-soft py-6 text-center shadow-[var(--shadow-glow)]",
+                last.crit === "max" && "crit-glow-max border-advantage/60 bg-advantage/10 py-8",
+                last.crit === "min" && "crit-glow-min border-life/60 bg-life/10 py-8",
+              )}
             >
               <div
                 aria-hidden="true"
@@ -212,14 +216,19 @@ export function DiceView() {
               <span
                 className={cn(
                   "numeral relative animate-roll-in text-7xl leading-none text-primary",
-                  last.crit === "max" && "text-advantage",
-                  last.crit === "min" && "animate-shake text-life",
+                  last.crit === "max" && "crit-pop text-8xl text-advantage",
+                  last.crit === "min" && "crit-pop animate-shake text-8xl text-life",
                 )}
               >
                 {last.total}
               </span>
               {last.crit && (
-                <span className="eyebrow relative">
+                <span
+                  className={cn(
+                    "eyebrow relative text-sm",
+                    last.crit === "max" ? "text-advantage" : "text-life",
+                  )}
+                >
                   {last.crit === "max" ? "Crítico!" : "Falha crítica"}
                 </span>
               )}

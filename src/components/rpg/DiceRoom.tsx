@@ -118,7 +118,7 @@ export default function DiceRoom({
   if (joined) return <Table initial={joined} cards={cards} ids={ids} select={setIds} exit={exit} />;
   return (
     <section className="panel flex flex-wrap items-center gap-3 p-4">
-      <span className="grid size-11 shrink-0 place-items-center rounded-2xl bg-primary-soft text-primary shadow-[var(--shadow-glow)]">
+      <span className="grid size-11 shrink-0 place-items-center rounded-nested bg-primary-soft text-primary shadow-[var(--shadow-glow)]">
         <UsersRound className="size-6" />
       </span>
       <div className="min-w-40 flex-1">
@@ -447,7 +447,7 @@ const DIE_SHAPES: Record<number, string> = {
 };
 function DieShape({ sides }: { sides: number }) {
   const common = {
-    fill: "color-mix(in oklab, var(--primary) 9%, var(--surface-high))",
+    fill: "color-mix(in oklch, var(--primary) 9%, var(--surface-high))",
     stroke: "var(--primary)",
     strokeWidth: 1.6,
     strokeLinejoin: "round" as const,
@@ -649,7 +649,7 @@ function Table({
             <LogOut />
           </Button>
         </div>
-        <div className="flex shrink-0 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="scroll-fade-x flex shrink-0 gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {state.members.map((m, i) => (
             <div
               key={m.id}
@@ -658,7 +658,7 @@ function Table({
                 (i === 0 ? " · mestre" : i === 1 ? " · assume se o mestre sair" : "")
               }
               className={
-                "flex shrink-0 items-center gap-2 rounded-2xl border py-1.5 pr-3 pl-1.5 text-xs transition " +
+                "flex shrink-0 items-center gap-2 rounded-nested border py-1.5 pr-3 pl-1.5 text-xs transition " +
                 (m.id === session.id
                   ? "border-primary/70 bg-primary-soft shadow-[var(--shadow-glow)]"
                   : "border-border bg-surface-high/60")
@@ -689,7 +689,7 @@ function Table({
         >
           {!feed.length && (
             <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-muted-foreground">
-              <span className="grid size-12 place-items-center rounded-2xl bg-primary-soft text-primary">
+              <span className="grid size-12 place-items-center rounded-nested bg-primary-soft text-primary">
                 <Dices className="size-6" />
               </span>
               <p>
@@ -715,7 +715,7 @@ function Table({
                 />
                 <div
                   className={
-                    "min-w-0 max-w-[85%] flex-1 rounded-2xl rounded-tl-md border px-3 py-2 " +
+                    "min-w-0 max-w-[85%] flex-1 rounded-nested rounded-tl-md border px-3 py-2 " +
                     (e.sender === session.id
                       ? "border-primary/50 bg-primary-soft"
                       : "border-border bg-surface-high")
@@ -743,10 +743,12 @@ function Table({
               <div
                 key={e.id}
                 className={
-                  "animate-feed-in flex items-center gap-2 rounded-2xl border px-3 py-2 " +
+                  "animate-feed-in flex items-center gap-2 rounded-nested border px-3 py-2 " +
                   (e.result.critical
-                    ? "border-primary bg-primary-soft shadow-[var(--shadow-glow)]"
-                    : "border-border bg-surface-high/70")
+                    ? "crit-glow-max border-advantage/60 bg-advantage/10 py-3"
+                    : e.result.kept === 1 && (e.result.count === 1 || e.result.mode !== "normal")
+                      ? "crit-glow-min border-life/60 bg-life/10 py-3"
+                      : "border-border bg-surface-high/70")
                 }
               >
                 <div className="min-w-0 flex-1">
@@ -772,6 +774,11 @@ function Table({
                     {e.result.critical && (
                       <span className="font-bold text-advantage">Crítico!</span>
                     )}
+                    {!e.result.critical &&
+                      e.result.kept === 1 &&
+                      (e.result.count === 1 || e.result.mode !== "normal") && (
+                        <span className="font-bold text-life">Falha crítica</span>
+                      )}
                   </p>
                   <p className="mt-1 flex flex-wrap gap-1" aria-label={e.result.text}>
                     {e.result.dice.map((die, i) => {
@@ -794,7 +801,18 @@ function Table({
                     })}
                   </p>
                 </div>
-                <span className="numeral text-3xl text-primary">{e.result.total}</span>
+                <span
+                  className={
+                    "numeral text-3xl text-primary " +
+                    (e.result.critical
+                      ? "crit-pop text-5xl text-advantage"
+                      : e.result.kept === 1 && (e.result.count === 1 || e.result.mode !== "normal")
+                        ? "crit-pop text-5xl text-life"
+                        : "")
+                  }
+                >
+                  {e.result.total}
+                </span>
               </div>
             ),
           )}

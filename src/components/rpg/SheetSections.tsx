@@ -217,7 +217,7 @@ export function SectionCard({ section, index }: Props) {
             value={shown.text}
             readOnly={!editing}
             placeholder="Escreva aqui…"
-            className="min-h-32 resize-y rounded-2xl border-border bg-background/40 p-4 text-[15px] leading-relaxed shadow-inner read-only:border-border"
+            className="min-h-32 resize-y rounded-nested border-border bg-background/40 p-4 text-[15px] leading-relaxed shadow-inner read-only:border-border"
             onChange={(e) =>
               change((s) => {
                 if (s.type === "text") s.text = e.target.value;
@@ -346,7 +346,7 @@ function BarSection({
                 className="bar-gloss h-full rounded-full transition-[width] duration-300 ease-out"
                 style={{
                   width: `${pct}%`,
-                  background: `linear-gradient(90deg, ${r.c}, color-mix(in oklab, ${r.c} 70%, var(--card)))`,
+                  background: `linear-gradient(in oklch 90deg, ${r.c}, color-mix(in oklch, ${r.c} 70%, var(--card)))`,
                   ["--bar-color" as string]: r.c,
                 }}
               />
@@ -453,7 +453,7 @@ function NumSection({
         {section.rows.map((r) => (
           <div
             key={r.id}
-            className="group relative flex flex-col items-center rounded-2xl border border-border bg-surface-high px-2 pb-2.5 pt-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50"
+            className="group relative flex flex-col items-center rounded-nested border border-border bg-surface-high px-2 pb-2.5 pt-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50"
           >
             <span className="eyebrow">{r.l}</span>
             <input
@@ -649,7 +649,7 @@ function ListSection({
           return (
             <li
               key={r.id}
-              className="flex items-start gap-2 rounded-2xl border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
+              className="flex items-start gap-2 rounded-nested border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
             >
               <div className="min-w-0 flex-1">
                 {edit ? (
@@ -779,7 +779,7 @@ function FeatSection({
         {section.rows.map((r) => (
           <div
             key={r.id}
-            className="rounded-2xl border border-border bg-surface-high p-3.5 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
+            className="rounded-nested border border-border bg-surface-high p-3.5 shadow-[var(--shadow-card)] transition-colors hover:border-primary/40"
           >
             <div className="flex items-center gap-2">
               {edit ? (

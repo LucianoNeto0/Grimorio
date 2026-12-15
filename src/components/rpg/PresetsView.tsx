@@ -94,7 +94,7 @@ export function PresetsView() {
             aria-hidden="true"
             className="pointer-events-none absolute -right-12 -top-12 size-36 rounded-full bg-primary-soft blur-2xl"
           />
-          <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl border-2 border-primary bg-primary-soft text-primary">
+          <span className="relative grid size-14 shrink-0 place-items-center overflow-hidden rounded-nested border-2 border-primary bg-primary-soft text-primary">
             {isLocalRasterImage(activePreset.data.photo) ? (
               <img src={activePreset.data.photo} alt="" className="size-full object-cover" />
             ) : (
@@ -166,7 +166,7 @@ export function PresetsView() {
                 <li
                   key={p.id}
                   className={cn(
-                    "animate-rise-in flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50",
+                    "animate-rise-in flex min-w-0 items-center gap-3 rounded-nested border border-border bg-surface-high p-3 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-primary/50",
                     on && "border-primary bg-primary-soft shadow-[var(--shadow-glow)]",
                   )}
                   style={{ animationDelay: `${Math.min(i, 6) * 50}ms` }}
