@@ -1,2 +1,5 @@
 # Historical false positive: the assignment at this line is empty.
 3d43f8e5d3a4e206682b726419ec11d617d1b51c:.env.example:generic-api-key:6
+# Falsos positivos: segredos inventados dos testes da sala de dados.
+e7c194119c83de7332fdf0f6472457141ccf06c7:src/lib/server/room.test.ts:generic-api-key:262
+e7c194119c83de7332fdf0f6472457141ccf06c7:src/lib/server/room.test.ts:generic-api-key:478
