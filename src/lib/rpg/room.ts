@@ -10,6 +10,10 @@ const profile = z.object({
     .regex(/^(?:data:image\/jpeg;base64,[A-Za-z0-9+/=]+)?$/),
 });
 const password = z.string().max(64);
+// Segredo de sessão do participante, gerado pelo servidor na entrada e
+// conhecido só por aquele cliente. A presença carrega apenas o hash dele,
+// dentro da prova assinada, nunca o segredo.
+const secret = z.string().min(20).max(128);
 const code = z.string().regex(/^[A-Z2-9]{6}$/);
 const enter = { nickname: name, password, profile };
 const roll = z.object({
@@ -30,9 +34,26 @@ export const requestSchema = z.discriminatedUnion("action", [
     roomName: z.string().trim().max(48).optional(),
   }),
   z.object({ action: z.literal("join"), ...enter, code, acceptDuplicate: z.boolean() }),
-  z.object({ action: z.literal("token"), code, id: z.uuid() }),
-  z.object({ action: z.literal("password"), code, id: z.uuid(), password }),
-  z.object({ action: z.literal("roll"), code, id: z.uuid(), character: name.optional(), roll }),
+  z.object({ action: z.literal("token"), code, id: z.uuid(), secret }),
+  z.object({ action: z.literal("kick"), code, id: z.uuid(), secret, target: z.uuid() }),
+  z.object({
+    action: z.literal("config"),
+    code,
+    id: z.uuid(),
+    secret,
+    roomName: z.string().trim().max(48),
+    limit: z.int().min(1).max(15),
+    // Ausente mantém a senha atual; texto troca a senha e vazio remove.
+    password: password.optional(),
+  }),
+  z.object({
+    action: z.literal("roll"),
+    code,
+    id: z.uuid(),
+    secret,
+    character: name.optional(),
+    roll,
+  }),
 ]);
 export type RoomRequest = z.infer<typeof requestSchema>;
 export type Profile = z.infer<typeof profile>;
@@ -50,13 +71,33 @@ export const roomConfigSchema = z.object({
 });
 export type RoomConfig = z.infer<typeof roomConfigSchema>;
 
+// Prova de identidade emitida pelo servidor na entrada: hash do segredo de
+// sessão e assinatura HMAC sobre código, id, joinedAt e hash. Quem altera o
+// joinedAt ou copia a prova de outro invalida a assinatura, e o servidor
+// ignora essa presença para ordem, mestre e configuração. Presenças antigas,
+// sem prova, continuam válidas como participante comum sem poderes.
+export const identityProofSchema = z.object({
+  hash: z.string().regex(/^[0-9a-f]{64}$/),
+  sig: z.string().min(20).max(128),
+});
+export type IdentityProof = z.infer<typeof identityProofSchema>;
+
 export const presenceDataSchema = profile.extend({
   nickname: name,
   joinedAt: z.number().int().nonnegative(),
   room: roomConfigSchema,
+  proof: identityProofSchema.optional(),
 });
 export type PresenceData = z.infer<typeof presenceDataSchema>;
-export type Member = Profile & { id: string; nickname: string; joinedAt: number };
+export type Member = Profile & {
+  id: string;
+  nickname: string;
+  joinedAt: number;
+  // Verdadeiro quando a presença carrega prova de identidade. No servidor a
+  // assinatura é conferida de verdade; no cliente é só a forma da prova, e os
+  // poderes continuam decididos pelo servidor em cada ação.
+  verified: boolean;
+};
 export type RoomState = { members: Member[]; name: string; limit: number; locked: boolean };
 export type JoinedRoom = {
   code: string;
@@ -68,13 +109,16 @@ export type JoinedRoom = {
   joinedAt: number;
   created: boolean;
   room: RoomConfig;
+  secret: string;
+  proof: IdentityProof;
 };
 
 export type Reply =
   | { ok: false; error: string; duplicate?: boolean; ended?: boolean }
   | { ok: true; action: "create" | "join"; joined: JoinedRoom }
   | { ok: true; action: "token"; token: string }
-  | { ok: true; action: "password"; verifier: string }
+  | { ok: true; action: "kick" }
+  | { ok: true; action: "config"; room: RoomConfig }
   | { ok: true; action: "roll" };
 
 export function resolveRoll(input: Roll, die: (sides: number) => number) {
@@ -145,11 +189,22 @@ export const roomEventSchema = z.discriminatedUnion("kind", [
 ]);
 export type RoomEvent = z.infer<typeof roomEventSchema>;
 
-export type PresenceItem = { id: string; data: PresenceData };
+export type PresenceItem = {
+  id: string;
+  data: PresenceData;
+  verified?: boolean;
+  // Presença de cliente antigo, sem prova nenhuma. Diferente de prova
+  // adulterada: a sala antiga continua valendo pela configuração dela até o
+  // mestre antigo sair, e ninguém novo toma o controle no meio do caminho.
+  legacy?: boolean;
+};
 
 // A presença do Ably é a única fonte de participantes e da configuração da
-// sala. A ordem de entrada define o mestre; a configuração válida é a cópia
-// carregada pelo participante mais antigo.
+// sala. A ordem de entrada define o mestre, mas só entre presenças com prova
+// de identidade válida: quem não tem prova, ou adulterou o joinedAt e
+// invalidou a assinatura, entra depois de todos os provados e nunca define
+// mestre nem configuração. Sem nenhum provado, sala antiga de clientes
+// anteriores à prova, vale a ordem declarada como antes.
 export function stateFromPresence(items: PresenceItem[]): {
   state: RoomState;
   config: RoomConfig;
@@ -157,26 +212,43 @@ export function stateFromPresence(items: PresenceItem[]): {
   const byId = new Map<string, PresenceItem>();
   for (const item of items) {
     const previous = byId.get(item.id);
-    if (!previous || item.data.joinedAt < previous.data.joinedAt) byId.set(item.id, item);
+    if (
+      !previous ||
+      (item.verified && !previous.verified) ||
+      (!!item.verified === !!previous.verified && item.data.joinedAt < previous.data.joinedAt)
+    )
+      byId.set(item.id, item);
   }
   const ordered = [...byId.values()].sort(
-    (a, b) => a.data.joinedAt - b.data.joinedAt || a.id.localeCompare(b.id),
+    (a, b) =>
+      Number(!!b.verified) - Number(!!a.verified) ||
+      a.data.joinedAt - b.data.joinedAt ||
+      a.id.localeCompare(b.id),
   );
   const first = ordered[0];
   if (!first) return null;
-  const config = first.data.room;
+  const oldestVerified = ordered.find((item) => item.verified);
+  const oldestLegacy = ordered
+    .filter((item) => item.legacy)
+    .sort((a, b) => a.data.joinedAt - b.data.joinedAt)[0];
+  const config = (
+    oldestLegacy && (!oldestVerified || oldestLegacy.data.joinedAt < oldestVerified.data.joinedAt)
+      ? oldestLegacy
+      : (oldestVerified ?? first)
+  ).data.room;
   return {
     config,
     state: {
       name: config.name,
       limit: config.limit,
       locked: !!config.verifier,
-      members: ordered.map(({ id, data }) => ({
-        id,
-        nickname: data.nickname,
-        characters: data.characters,
-        avatar: data.avatar,
-        joinedAt: data.joinedAt,
+      members: ordered.map((item) => ({
+        id: item.id,
+        nickname: item.data.nickname,
+        characters: item.data.characters,
+        avatar: item.data.avatar,
+        joinedAt: item.data.joinedAt,
+        verified: !!item.verified,
       })),
     },
   };

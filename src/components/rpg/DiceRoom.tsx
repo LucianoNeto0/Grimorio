@@ -554,6 +554,7 @@ function Table({
       action: "roll",
       code: session.code,
       id: session.id,
+      secret: session.secret,
       character: hand[0]?.name,
       roll,
     });

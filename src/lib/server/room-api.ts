@@ -12,9 +12,12 @@ import { readBoundedJson } from "./body";
 import {
   channelFor,
   checkAdmission,
+  checkSecret,
+  issueIdentity,
   makeVerifier,
   roomCode,
   signToken,
+  verifyIdentity,
   verifyPassword,
 } from "./room";
 
@@ -133,6 +136,7 @@ export async function roomApi(request: Request) {
         const channel = channelFor(code);
         if ((await presence(channel)).length) continue;
         const id = randomUUID();
+        const joinedAt = Date.now();
         const room = {
           name: input.roomName?.trim() ?? "",
           limit: input.limit,
@@ -148,9 +152,10 @@ export async function roomApi(request: Request) {
             token: signToken(key, channel, id),
             nickname: input.nickname,
             profile: input.profile,
-            joinedAt: Date.now(),
+            joinedAt,
             created: true,
             room,
+            ...issueIdentity(key, code, id, joinedAt),
           },
         } satisfies Reply);
       }
@@ -158,9 +163,34 @@ export async function roomApi(request: Request) {
     }
 
     const channel = channelFor(input.code);
-    const current = stateFromPresence(await presence(channel));
+    // Só presença com assinatura válida conta para ordem, mestre e
+    // configuração. Presença antiga sem prova, ou com joinedAt adulterado,
+    // continua na sala como participante comum, sem poderes.
+    const items = (await presence(channel)).map((item) => ({
+      ...item,
+      verified: verifyIdentity(key, input.code, item),
+      legacy: !item.data.proof,
+    }));
+    const current = stateFromPresence(items);
     if (!current) return error("Sala encerrada ou código inválido.", { ended: true });
     const { state, config } = current;
+    // Quem age precisa provar o segredo de sessão recebido na entrada. O id
+    // sozinho é visível para toda a sala e não autoriza nada.
+    const authenticate = (id: string, secret: string) => {
+      const item = items.find((entry) => entry.id === id && entry.verified);
+      return item && checkSecret(item, secret) ? item : null;
+    };
+    // Mestre é o provado mais antigo, desde que não exista mestre antigo sem
+    // prova na sala. Nesse caso transitório ninguém muda configuração nem
+    // expulsa até o mestre antigo sair e a sucessão cair num provado.
+    const oldestVerified = items
+      .filter((item) => item.verified)
+      .sort((a, b) => a.data.joinedAt - b.data.joinedAt)[0];
+    const legacyMaster = items.some(
+      (item) =>
+        item.legacy && (!oldestVerified || item.data.joinedAt < oldestVerified.data.joinedAt),
+    );
+    const masterId = legacyMaster ? undefined : oldestVerified?.id;
 
     switch (input.action) {
       case "join": {
@@ -169,6 +199,7 @@ export async function roomApi(request: Request) {
         if (!admission.ok)
           return error(admission.error, admission.duplicate ? { duplicate: true } : {});
         const id = randomUUID();
+        const joinedAt = Date.now();
         return Response.json({
           ok: true,
           action: "join",
@@ -179,16 +210,17 @@ export async function roomApi(request: Request) {
             token: signToken(key, channel, id),
             nickname: input.nickname,
             profile: input.profile,
-            joinedAt: Date.now(),
+            joinedAt,
             created: false,
             room: config,
+            ...issueIdentity(key, input.code, id, joinedAt),
           },
         } satisfies Reply);
       }
       case "token": {
-        // Renovação só para quem continua presente; senha e limite não são
-        // reconferidos para não derrubar quem já está na sala.
-        if (!state.members.some((m) => m.id === input.id))
+        // Renovação só para quem continua presente e prova o segredo; senha
+        // e limite não são reconferidos para não derrubar quem já está na sala.
+        if (!authenticate(input.id, input.secret))
           return error("Você saiu ou foi removido da sala.", { ended: true });
         return Response.json({
           ok: true,
@@ -196,17 +228,36 @@ export async function roomApi(request: Request) {
           token: signToken(key, channel, input.id),
         } satisfies Reply);
       }
-      case "password": {
-        if (state.members[0]?.id !== input.id) return error("Somente o mestre pode fazer isso.");
-        return Response.json({
-          ok: true,
-          action: "password",
-          verifier: makeVerifier(input.password),
-        } satisfies Reply);
+      case "kick": {
+        // Expulsão mediada pelo servidor: só o mestre de verdade, o provado
+        // mais antigo presente, e o evento sai como grimorio-server.
+        if (!authenticate(input.id, input.secret))
+          return error("Você saiu ou foi removido da sala.", { ended: true });
+        if (masterId !== input.id) return error("Somente o mestre pode fazer isso.");
+        if (input.target === input.id || !state.members.some((m) => m.id === input.target))
+          return error("Participante não encontrado na sala.");
+        await publish(channel, { kind: "kick", id: randomUUID(), target: input.target });
+        return Response.json({ ok: true, action: "kick" } satisfies Reply);
+      }
+      case "config": {
+        // Nome, limite e senha só mudam pelo servidor, a pedido do mestre de
+        // verdade. O evento sai como grimorio-server e os clientes só
+        // aceitam configuração vinda dele.
+        if (!authenticate(input.id, input.secret))
+          return error("Você saiu ou foi removido da sala.", { ended: true });
+        if (masterId !== input.id) return error("Somente o mestre pode fazer isso.");
+        const room = {
+          name: input.roomName.trim(),
+          limit: input.limit,
+          verifier: input.password === undefined ? config.verifier : makeVerifier(input.password),
+        };
+        await publish(channel, { kind: "config", id: randomUUID(), room });
+        return Response.json({ ok: true, action: "config", room } satisfies Reply);
       }
       case "roll": {
+        const item = authenticate(input.id, input.secret);
         const member = state.members.find((m) => m.id === input.id);
-        if (!member) return error("Você saiu ou foi removido da sala.", { ended: true });
+        if (!item || !member) return error("Você saiu ou foi removido da sala.", { ended: true });
         await publish(channel, {
           id: randomUUID(),
           sender: member.id,

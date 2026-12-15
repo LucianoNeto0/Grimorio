@@ -1,5 +1,12 @@
-import { createHmac, randomBytes, randomInt, scryptSync, timingSafeEqual } from "node:crypto";
-import type { RoomState } from "../rpg/room";
+import {
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  scryptSync,
+  timingSafeEqual,
+} from "node:crypto";
+import type { IdentityProof, PresenceItem, RoomState } from "../rpg/room";
 
 export function roomCode() {
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -33,18 +40,73 @@ export function verifyPassword(password: string, verifier: string) {
   const parts = verifier.split("$");
   if (parts.length !== 6 || parts[0] !== "scrypt") return false;
   const [, n, r, p, salt, expected] = parts;
+  // Os parâmetros são fixos, os mesmos que o servidor gera. O verificador
+  // viaja na presença e pode ser adulterado; aceitar parâmetros vindos dele
+  // deixaria um participante impor custo de CPU a cada tentativa de entrada.
+  if (Number(n) !== SCRYPT.N || Number(r) !== SCRYPT.r || Number(p) !== SCRYPT.p) return false;
   try {
-    const hash = scryptSync(password, Buffer.from(salt!, "base64url"), 32, {
-      N: Number(n),
-      r: Number(r),
-      p: Number(p),
-      maxmem: SCRYPT.maxmem,
-    });
+    const saltBytes = Buffer.from(salt!, "base64url");
     const wanted = Buffer.from(expected!, "base64url");
-    return hash.length === wanted.length && timingSafeEqual(hash, wanted);
+    if (saltBytes.length !== 16 || wanted.length !== 32) return false;
+    const hash = scryptSync(password, saltBytes, 32, SCRYPT);
+    return timingSafeEqual(hash, wanted);
   } catch {
     return false;
   }
+}
+
+// Identidade do participante: na entrada o servidor gera um segredo de sessão
+// e devolve só para aquele cliente. A presença carrega o hash do segredo e
+// uma assinatura HMAC sobre código da sala, id, joinedAt definido pelo
+// servidor e hash. A chave de assinatura é derivada da ABLY_API_KEY, que já
+// vive só no servidor, então não nasce segredo novo em variável de ambiente.
+// Sem a assinatura válida, joinedAt adulterado e prova copiada não valem
+// para ordem, mestre nem configuração; sem o segredo, ninguém age em nome
+// de outro participante.
+function identityKey(ablyKey: string) {
+  const secret = ablyKey.split(":")[1];
+  if (!secret) throw Error();
+  return createHash("sha256")
+    .update("grimorio-room-identity-v1:" + secret)
+    .digest();
+}
+
+export function secretHash(secret: string) {
+  return createHash("sha256").update(secret).digest("hex");
+}
+
+function signIdentity(ablyKey: string, code: string, id: string, joinedAt: number, hash: string) {
+  return createHmac("sha256", identityKey(ablyKey))
+    .update(JSON.stringify([code, id, joinedAt, hash]))
+    .digest("base64url");
+}
+
+export function issueIdentity(ablyKey: string, code: string, id: string, joinedAt: number) {
+  const secret = randomBytes(32).toString("base64url");
+  const hash = secretHash(secret);
+  const proof: IdentityProof = { hash, sig: signIdentity(ablyKey, code, id, joinedAt, hash) };
+  return { secret, proof };
+}
+
+export function verifyIdentity(ablyKey: string, code: string, item: PresenceItem) {
+  const proof = item.data.proof;
+  if (!proof) return false;
+  const expected = Buffer.from(
+    signIdentity(ablyKey, code, item.id, item.data.joinedAt, proof.hash),
+  );
+  const given = Buffer.from(proof.sig);
+  return expected.length === given.length && timingSafeEqual(expected, given);
+}
+
+// Confere o segredo apresentado contra o hash da prova já assinada. Só passa
+// quem recebeu o segredo na entrada; o id sozinho, visível para a sala, não
+// autoriza ação nenhuma.
+export function checkSecret(item: PresenceItem, secret: string) {
+  const proof = item.data.proof;
+  if (!proof) return false;
+  const expected = Buffer.from(proof.hash, "hex");
+  const given = Buffer.from(secretHash(secret), "hex");
+  return expected.length === given.length && timingSafeEqual(expected, given);
 }
 
 export const TOKEN_TTL_SECONDS = 30 * 60;
