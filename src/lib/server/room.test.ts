@@ -1,9 +1,29 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { requestSchema, resolveRoll, stateFromPresence, type PresenceData } from "../rpg/room";
-import { channelFor, checkAdmission, makeVerifier, signToken, verifyPassword } from "./room";
+import {
+  channelFor,
+  checkAdmission,
+  issueIdentity,
+  makeVerifier,
+  signToken,
+  verifyIdentity,
+  verifyPassword,
+} from "./room";
 import { roomApi } from "./room-api";
 
 const code = "G7R2MO";
+const KEY = "demo.key:secret";
+// Participante como o servidor o emite na entrada: segredo só com o cliente,
+// prova assinada na presença.
+function member(id: string, over: Partial<PresenceData> = {}) {
+  const data = presenceData(over);
+  const identity = issueIdentity(KEY, code, id, data.joinedAt);
+  return {
+    clientId: id,
+    secret: identity.secret,
+    data: { ...data, proof: identity.proof },
+  };
+}
 const profile = { characters: ["Kael"], avatar: "" };
 function presenceData(over: Partial<PresenceData> = {}): PresenceData {
   return {
@@ -20,18 +40,36 @@ describe("sala com presença do Ably", () => {
     const current = stateFromPresence([
       {
         id: "b",
+        verified: true,
         data: presenceData({
           nickname: "Bia",
           joinedAt: 2000,
           room: { name: "Outra sala", limit: 15, verifier: "x" },
         }),
       },
-      { id: "a", data: presenceData() },
+      { id: "a", verified: true, data: presenceData() },
       { id: "a", data: presenceData({ joinedAt: 3000 }) },
     ]);
     expect(current?.state.members.map((m) => m.id)).toEqual(["a", "b"]);
     expect(current?.state).toMatchObject({ name: "A cripta esquecida", limit: 2, locked: false });
     expect(stateFromPresence([])).toBeNull();
+  });
+
+  it("presença sem prova válida não vira mestre nem define configuração", () => {
+    const current = stateFromPresence([
+      {
+        id: "invasor",
+        verified: false,
+        data: presenceData({
+          nickname: "Invasor",
+          joinedAt: 0,
+          room: { name: "Sala tomada", limit: 15, verifier: "" },
+        }),
+      },
+      { id: "a", verified: true, data: presenceData() },
+    ]);
+    expect(current?.state.members.map((m) => m.id)).toEqual(["a", "invasor"]);
+    expect(current?.state).toMatchObject({ name: "A cripta esquecida", limit: 2 });
   });
 
   it("confere limite e apelido duplicado antes do token", () => {
@@ -50,6 +88,8 @@ describe("sala com presença do Ably", () => {
     expect(verifier).not.toContain("senha");
     expect(verifyPassword("senha", verifier)).toBe(true);
     expect(verifyPassword("errada", verifier)).toBe(false);
+    const adulterado = verifier.replace("scrypt$32768$8$1", "scrypt$1048576$8$1");
+    expect(verifyPassword("senha", adulterado)).toBe(false);
     expect(makeVerifier("")).toBe("");
     expect(verifyPassword("", "")).toBe(true);
     expect(verifyPassword("x", "")).toBe(false);
@@ -169,17 +209,26 @@ describe("endpoint da sala sem Upstash", () => {
     });
     expect(reply.joined.room.verifier).not.toContain("senha");
     expect(reply.joined.token).toBeTruthy();
+    expect(reply.joined.secret).toBeTruthy();
+    expect(reply.joined.proof.hash).not.toContain(reply.joined.secret);
+    expect(
+      verifyIdentity(KEY, reply.joined.code, {
+        id: reply.joined.id,
+        data: presenceData({
+          joinedAt: reply.joined.joinedAt,
+          proof: reply.joined.proof,
+        }),
+      }),
+    ).toBe(true);
     expect(calls.every((c) => c.url.includes("ably.net"))).toBe(true);
   });
 
   it("barra senha errada, duplicidade e sala cheia na entrada", async () => {
     const verifier = makeVerifier("senha");
-    mockAbly([
-      {
-        clientId: "a",
-        data: presenceData({ room: { name: "A cripta esquecida", limit: 2, verifier } }),
-      },
-    ]);
+    const master = member("00000000-0000-4000-8000-000000000001", {
+      room: { name: "A cripta esquecida", limit: 2, verifier },
+    });
+    mockAbly([master]);
     const join = { action: "join", nickname: "Bia", profile, code, acceptDuplicate: false };
     expect(await (await post({ ...join, password: "errada" })).json()).toMatchObject({
       ok: false,
@@ -196,27 +245,35 @@ describe("endpoint da sala sem Upstash", () => {
     });
   });
 
-  it("renova token só de quem está presente e rola no servidor", async () => {
+  it("renova token e rola só com o segredo do próprio participante", async () => {
     const id = "00000000-0000-4000-8000-000000000001";
-    const calls = mockAbly([{ clientId: id, data: presenceData() }]);
+    const other = member("00000000-0000-4000-8000-000000000002", {
+      nickname: "Bia",
+      joinedAt: 2000,
+    });
+    const me = member(id);
+    const calls = mockAbly([me, other]);
+    const roll = { sides: 20, count: 1, mod: 2, mode: "normal", test: "FOR" };
+    // Sem segredo, com segredo inventado e com o segredo de outro: recusa.
     expect(await (await post({ action: "token", code, id })).json()).toMatchObject({
-      ok: true,
-      action: "token",
+      ok: false,
     });
     expect(
-      await (
-        await post({ action: "token", code, id: "00000000-0000-4000-8000-000000000002" })
-      ).json(),
+      await (await post({ action: "token", code, id, secret: "segredo-inventado-123456" })).json(),
     ).toMatchObject({ ok: false, ended: true });
     expect(
-      await (
-        await post({
-          action: "roll",
-          code,
-          id,
-          roll: { sides: 20, count: 1, mod: 2, mode: "normal", test: "FOR" },
-        })
-      ).json(),
+      await (await post({ action: "token", code, id, secret: other.secret })).json(),
+    ).toMatchObject({ ok: false, ended: true });
+    expect(
+      await (await post({ action: "roll", code, id, secret: other.secret, roll })).json(),
+    ).toMatchObject({ ok: false, ended: true });
+    expect(calls.some((c) => c.url.endsWith("/messages"))).toBe(false);
+    // Com o próprio segredo, renova e rola.
+    expect(
+      await (await post({ action: "token", code, id, secret: me.secret })).json(),
+    ).toMatchObject({ ok: true, action: "token" });
+    expect(
+      await (await post({ action: "roll", code, id, secret: me.secret, roll })).json(),
     ).toEqual({ ok: true, action: "roll" });
     const published = calls.find((c) => c.url.endsWith("/messages"));
     const body = JSON.parse(String(published?.init?.body));
@@ -231,20 +288,197 @@ describe("endpoint da sala sem Upstash", () => {
     expect(body.data.result.total).toBe(body.data.result.kept + 2);
   });
 
-  it("só o mestre troca a senha", async () => {
-    const master = "00000000-0000-4000-8000-000000000001";
-    const other = "00000000-0000-4000-8000-000000000002";
-    mockAbly([
-      { clientId: master, data: presenceData() },
-      { clientId: other, data: presenceData({ nickname: "Bia", joinedAt: 2000 }) },
-    ]);
+  it("só o mestre de verdade muda configuração e expulsa, pelo servidor", async () => {
+    const master = member("00000000-0000-4000-8000-000000000001");
+    const other = member("00000000-0000-4000-8000-000000000002", {
+      nickname: "Bia",
+      joinedAt: 2000,
+    });
+    const calls = mockAbly([master, other]);
+    const config = { action: "config", code, roomName: "Nova cripta", limit: 8 };
+    // Outro participante, mesmo com o próprio segredo, não muda nem expulsa.
     expect(
-      await (await post({ action: "password", code, id: other, password: "nova" })).json(),
+      await (
+        await post({ ...config, id: other.clientId, secret: other.secret, password: "nova" })
+      ).json(),
     ).toMatchObject({ ok: false });
+    expect(
+      await (
+        await post({
+          action: "kick",
+          code,
+          id: other.clientId,
+          secret: other.secret,
+          target: master.clientId,
+        })
+      ).json(),
+    ).toMatchObject({ ok: false });
+    // Nem se passando pelo mestre com o segredo dele emprestado de outro.
+    expect(
+      await (
+        await post({ ...config, id: master.clientId, secret: other.secret, password: "" })
+      ).json(),
+    ).toMatchObject({ ok: false, ended: true });
+    expect(calls.some((c) => c.url.endsWith("/messages"))).toBe(false);
+    // O mestre troca nome e senha e expulsa; eventos saem pelo servidor.
     const reply = await (
-      await post({ action: "password", code, id: master, password: "nova" })
+      await post({ ...config, id: master.clientId, secret: master.secret, password: "nova" })
     ).json();
-    expect(reply).toMatchObject({ ok: true, action: "password" });
-    expect(verifyPassword("nova", reply.verifier)).toBe(true);
+    expect(reply).toMatchObject({
+      ok: true,
+      action: "config",
+      room: { name: "Nova cripta", limit: 8 },
+    });
+    expect(verifyPassword("nova", reply.room.verifier)).toBe(true);
+    expect(
+      await (
+        await post({
+          action: "kick",
+          code,
+          id: master.clientId,
+          secret: master.secret,
+          target: other.clientId,
+        })
+      ).json(),
+    ).toEqual({ ok: true, action: "kick" });
+    const events = calls
+      .filter((c) => c.url.endsWith("/messages"))
+      .map((c) => JSON.parse(String(c.init?.body)).data);
+    expect(events).toMatchObject([
+      { kind: "config", room: { name: "Nova cripta" } },
+      { kind: "kick", target: other.clientId },
+    ]);
+  });
+
+  it("joinedAt adulterado não toma a sala nem tira a senha", async () => {
+    const verifier = makeVerifier("senha");
+    const master = member("00000000-0000-4000-8000-000000000001", {
+      room: { name: "A cripta esquecida", limit: 8, verifier },
+    });
+    const intruder = member("00000000-0000-4000-8000-000000000002", {
+      nickname: "Invasor",
+      joinedAt: 2000,
+    });
+    // O invasor reescreve a própria presença como se tivesse entrado antes
+    // de todo mundo, com configuração sem senha. A assinatura não fecha.
+    intruder.data = {
+      ...intruder.data,
+      joinedAt: 0,
+      room: { name: "Sala tomada", limit: 15, verifier: "" },
+    };
+    mockAbly([master, intruder]);
+    // A entrada continua exigindo a senha da configuração verdadeira.
+    expect(
+      await (
+        await post({
+          action: "join",
+          nickname: "Caio",
+          password: "",
+          profile,
+          code,
+          acceptDuplicate: false,
+        })
+      ).json(),
+    ).toMatchObject({ ok: false, error: "Senha incorreta." });
+    // E o invasor não vira mestre para mudar a configuração.
+    expect(
+      await (
+        await post({
+          action: "config",
+          code,
+          id: intruder.clientId,
+          secret: intruder.secret,
+          roomName: "Sala tomada",
+          limit: 15,
+          password: "",
+        })
+      ).json(),
+    ).toMatchObject({ ok: false });
+  });
+
+  it("sucessão: o próximo provado assume quando o mestre sai", async () => {
+    const successor = member("00000000-0000-4000-8000-000000000002", {
+      nickname: "Bia",
+      joinedAt: 2000,
+    });
+    const third = member("00000000-0000-4000-8000-000000000003", {
+      nickname: "Caio",
+      joinedAt: 3000,
+    });
+    mockAbly([successor, third]);
+    const reply = await (
+      await post({
+        action: "config",
+        code,
+        id: successor.clientId,
+        secret: successor.secret,
+        roomName: "Cripta da Bia",
+        limit: 8,
+      })
+    ).json();
+    expect(reply).toMatchObject({ ok: true, action: "config", room: { name: "Cripta da Bia" } });
+    // Sem senha no pedido, o verificador atual é mantido.
+    expect(reply.room.verifier).toBe("");
+  });
+
+  it("cliente antigo sem prova fica na sala, mas sem poderes", async () => {
+    const master = member("00000000-0000-4000-8000-000000000001", {
+      room: { name: "A cripta esquecida", limit: 8, verifier: "" },
+    });
+    const legacy = {
+      clientId: "00000000-0000-4000-8000-000000000009",
+      data: presenceData({
+        nickname: "Antigo",
+        joinedAt: 500,
+        room: { name: "A cripta esquecida", limit: 8, verifier: "" },
+      }),
+    };
+    mockAbly([master, legacy]);
+    // A sala continua existindo e aceitando entrada com a configuração do mestre.
+    expect(
+      await (
+        await post({
+          action: "join",
+          nickname: "Caio",
+          password: "",
+          profile,
+          code,
+          acceptDuplicate: false,
+        })
+      ).json(),
+    ).toMatchObject({ ok: true, action: "join" });
+    // E quem entrou com o cliente novo não toma o controle da sala antiga
+    // enquanto o mestre sem prova estiver nela.
+    const newcomer = member("00000000-0000-4000-8000-000000000010", {
+      nickname: "Novo",
+      joinedAt: 4000,
+    });
+    mockAbly([master, legacy, newcomer]);
+    expect(
+      await (
+        await post({
+          action: "config",
+          code,
+          id: newcomer.clientId,
+          secret: newcomer.secret,
+          roomName: "Sala tomada",
+          limit: 8,
+          password: "",
+        })
+      ).json(),
+    ).toMatchObject({ ok: false });
+    mockAbly([master, legacy]);
+    // Mas o cliente antigo não renova token nem rola pelo servidor.
+    expect(
+      await (
+        await post({
+          action: "roll",
+          code,
+          id: legacy.clientId,
+          secret: "segredo-que-ele-nao-tem-123",
+          roll: { sides: 20, count: 1, mod: 0, mode: "normal" },
+        })
+      ).json(),
+    ).toMatchObject({ ok: false, ended: true });
   });
 });

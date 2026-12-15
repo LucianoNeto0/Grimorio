@@ -44,6 +44,7 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
         id: initial.id,
         nickname: initial.nickname,
         joinedAt: initial.joinedAt,
+        verified: true,
         ...initial.profile,
       },
     ],
@@ -56,6 +57,7 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
     nickname: initial.nickname,
     joinedAt: initial.joinedAt,
     room: initial.room,
+    proof: initial.proof,
     ...initial.profile,
   });
   const membersRef = useRef(state.members);
@@ -91,7 +93,12 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
           callback(null, initial.token);
           return;
         }
-        void sendRoom({ action: "token", code: initial.code, id: initial.id }).then((reply) => {
+        void sendRoom({
+          action: "token",
+          code: initial.code,
+          id: initial.id,
+          secret: initial.secret,
+        }).then((reply) => {
           if (reply.ok && reply.action === "token") callback(null, reply.token);
           else {
             callback(reply.ok ? "Token inválido." : reply.error, null);
@@ -126,7 +133,18 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
           const items = members.flatMap((member) => {
             const data = typeof member.data === "string" ? safeParse(member.data) : member.data;
             const parsed = presenceDataSchema.safeParse(data);
-            return parsed.success ? [{ id: member.clientId, data: parsed.data }] : [];
+            // No cliente, verified é só a forma da prova; quem confere a
+            // assinatura e decide poderes é o servidor, em cada ação.
+            return parsed.success
+              ? [
+                  {
+                    id: member.clientId,
+                    data: parsed.data,
+                    verified: !!parsed.data.proof,
+                    legacy: !parsed.data.proof,
+                  },
+                ]
+              : [];
           });
           const current = stateFromPresence(items);
           if (!current) continue;
@@ -135,9 +153,16 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
           // Entradas simultâneas podem passar da conferência do servidor.
           // Quem excedeu o limite, ou criou sobre um código já ocupado, sai.
           const ownIndex = next.members.findIndex((m) => m.id === initial.id);
-          if (ownIndex >= next.limit || (first && initial.created && ownIndex > 0)) {
+          const excess =
+            next.members.length > next.limit &&
+            next.members.every((m) => m.id === initial.id || m.joinedAt <= initial.joinedAt);
+          const collision =
+            first &&
+            initial.created &&
+            next.members.some((m) => m.id !== initial.id && m.joinedAt < initial.joinedAt);
+          if (excess || collision) {
             toast.error(
-              ownIndex >= next.limit
+              excess
                 ? "A sala está cheia."
                 : "Esse código acabou de ser ocupado. Crie a sala novamente.",
             );
@@ -164,8 +189,15 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
           }
           membersRef.current = next.members;
           if (first) initialized = true;
-          dataRef.current = { ...dataRef.current, room: current.config };
-          setState(next);
+          // A configuração exibida vem do servidor, na entrada e nos eventos
+          // de configuração dele, nunca da cópia declarada na presença de
+          // outro participante.
+          setState({
+            ...next,
+            name: dataRef.current.room.name,
+            limit: dataRef.current.room.limit,
+            locked: !!dataRef.current.room.verifier,
+          });
         } while (refreshQueued && !stopped);
       } catch {
         /* A próxima mudança de presença ou reconexão reconcilia a lista. */
@@ -194,7 +226,9 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
             return;
           }
           if (event.kind === "kick") {
-            if (event.target === initial.id && message.clientId === membersRef.current[0]?.id) {
+            // Expulsão válida é publicada pelo servidor, depois de conferir
+            // que quem pediu é o mestre de verdade.
+            if (event.target === initial.id && message.clientId === "grimorio-server") {
               toast.error("Você foi removido da sala.");
               exitedRef.current = true;
               void channel.presence.leave().catch(() => undefined);
@@ -203,8 +237,9 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
             }
             return;
           }
-          // config: só o mestre atual muda nome, senha e limite da sala.
-          if (message.clientId !== membersRef.current[0]?.id) return;
+          // config: nome, senha e limite só mudam pelo servidor, a pedido do
+          // mestre de verdade; evento de cliente é ignorado.
+          if (message.clientId !== "grimorio-server") return;
           const passwordChanged = dataRef.current.room.verifier !== event.room.verifier;
           const nameChanged = dataRef.current.room.name !== event.room.name;
           const changed =
@@ -299,64 +334,68 @@ export function useRoom(initial: JoinedRoom, exit: () => void) {
     }
   }, []);
 
-  const kick = useCallback(async (target: string) => {
-    const channel = channelRef.current;
-    if (!channel) return false;
-    try {
-      await channel.publish("room", { kind: "kick", id: crypto.randomUUID(), target });
-      return true;
-    } catch {
-      toast.error("Não foi possível expulsar o participante.");
-      return false;
-    }
+  const applyRoom = useCallback(async (room: RoomConfig) => {
+    dataRef.current = { ...dataRef.current, room };
+    setState((old) => ({
+      ...old,
+      name: room.name,
+      limit: room.limit,
+      locked: !!room.verifier,
+    }));
+    await channelRef.current?.presence.update(dataRef.current).catch(() => undefined);
   }, []);
 
-  const changePassword = useCallback(
-    async (password: string) => {
-      const channel = channelRef.current;
-      if (!channel) return false;
+  const kick = useCallback(
+    async (target: string) => {
       const reply = await sendRoom({
-        action: "password",
+        action: "kick",
         code: initial.code,
         id: initial.id,
-        password,
+        secret: initial.secret,
+        target,
       });
       if (!reply.ok) {
         toast.error(reply.error);
         if (reply.ended) exit();
         return false;
       }
-      if (reply.action !== "password") return false;
-      const room: RoomConfig = { ...dataRef.current.room, verifier: reply.verifier };
-      dataRef.current = { ...dataRef.current, room };
-      setState((old) => ({ ...old, locked: !!room.verifier }));
-      try {
-        await channel.presence.update(dataRef.current);
-        await channel.publish("room", { kind: "config", id: crypto.randomUUID(), room });
-        return true;
-      } catch {
-        toast.error("Não foi possível atualizar a senha da sala.");
-        return false;
-      }
+      return reply.action === "kick";
     },
-    [initial.code, initial.id, exit],
+    [initial.code, initial.id, initial.secret, exit],
   );
 
-  const renameRoom = useCallback(async (name: string) => {
-    const channel = channelRef.current;
-    if (!channel) return false;
-    const room: RoomConfig = { ...dataRef.current.room, name: name.trim().slice(0, 48) };
-    dataRef.current = { ...dataRef.current, room };
-    setState((old) => ({ ...old, name: room.name }));
-    try {
-      await channel.presence.update(dataRef.current);
-      await channel.publish("room", { kind: "config", id: crypto.randomUUID(), room });
+  const changeConfig = useCallback(
+    async (patch: { roomName?: string; password?: string }) => {
+      const reply = await sendRoom({
+        action: "config",
+        code: initial.code,
+        id: initial.id,
+        secret: initial.secret,
+        roomName: patch.roomName ?? dataRef.current.room.name,
+        limit: dataRef.current.room.limit,
+        ...(patch.password === undefined ? {} : { password: patch.password }),
+      });
+      if (!reply.ok) {
+        toast.error(reply.error);
+        if (reply.ended) exit();
+        return false;
+      }
+      if (reply.action !== "config") return false;
+      await applyRoom(reply.room);
       return true;
-    } catch {
-      toast.error("Não foi possível atualizar o nome da sala.");
-      return false;
-    }
-  }, []);
+    },
+    [initial.code, initial.id, initial.secret, exit, applyRoom],
+  );
+
+  const changePassword = useCallback(
+    (password: string) => changeConfig({ password }),
+    [changeConfig],
+  );
+
+  const renameRoom = useCallback(
+    (name: string) => changeConfig({ roomName: name.trim().slice(0, 48) }),
+    [changeConfig],
+  );
 
   return { state, feed, connected, chat, updateProfile, kick, changePassword, renameRoom, leave };
 }
