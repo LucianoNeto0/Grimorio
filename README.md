@@ -19,7 +19,7 @@ Aplicação web e Android para criação e gerenciamento de fichas de RPG. O Gri
 
 ## Arquitetura resumida
 
-A interface é construída em React com TypeScript e TanStack Start. O servidor valida a entrada, aplica limites de uso, chama a Groq e valida o JSON retornado antes de entregá-lo à interface.
+A interface é construída em React com TypeScript e TanStack Start. O servidor valida a entrada, aplica limites de uso, chama a Groq, com a Cloudflare Workers AI como reserva, e valida o JSON retornado antes de entregá-lo à interface.
 
 A configuração `vite.config.ts` diferencia os alvos de build. O build web mantém a camada de servidor e a IA; o build Android gera uma SPA estática com Capacitor, sem incluir chaves ou chamadas de IA no aplicativo.
 
@@ -29,7 +29,7 @@ A configuração `vite.config.ts` diferencia os alvos de build. O build web mant
 - TanStack Start e TanStack Router.
 - Vite e Nitro com preset Vercel.
 - Tailwind CSS e Radix UI.
-- Groq com saída JSON estruturada.
+- Groq com saída JSON estruturada e Cloudflare Workers AI como reserva.
 - Zod para validação de entrada e resposta.
 - Redis REST/Upstash somente para o rate limiting da IA.
 - Ably Pub/Sub para presença, chat e rolagens da sala de dados.
@@ -90,7 +90,7 @@ Senha e expulsão continuam uma barreira leve, adequada para jogar com amigos: s
 
 ## Geração com IA e perfis de RPG
 
-A geração usa a Groq com `GROQ_API_KEY` e `GROQ_MODEL` no servidor. Use um modelo compatível com JSON Schema estrito, como `openai/gpt-oss-120b`. O servidor repete falhas transitórias dentro de um prazo global e usa um circuit breaker por instância. Quando a geração falha, a interface oferece uma ficha básica como ação explícita.
+A geração usa a Groq com `GROQ_API_KEY` e `GROQ_MODEL` no servidor. Use um modelo compatível com JSON Schema estrito, como `openai/gpt-oss-120b`. Como reserva, o servidor chama a Cloudflare Workers AI quando `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID` existem, com o modelo de `CLOUDFLARE_MODEL` ou `@cf/openai/gpt-oss-120b` por padrão. Sem essas variáveis, a geração funciona só com a Groq. Nenhuma dessas chaves usa o prefixo `VITE_` nem entra no navegador ou no APK. O servidor repete falhas transitórias dentro de um prazo global e usa um circuit breaker por instância. Quando a geração falha, a interface oferece uma ficha básica como ação explícita.
 
 O piloto D&D 5e usa o SRD 5.1 (2014). Consulte o [escopo, a fonte e os modos de ativação](docs/perfis-rpg.md).
 
@@ -127,7 +127,7 @@ O alvo APK mantém as fichas no armazenamento local do aparelho e não inclui a 
 
 ### Dados e backup
 
-O Grimório não possui contas nem armazenamento de fichas no servidor. Fichas, fotos e temas ficam no armazenamento local. Quem compartilha o mesmo perfil de navegador ou aparelho pode acessar os dados locais. No Android, a política de backup do próprio aparelho também pode se aplicar. Ao pedir uma geração web, a ideia, o sistema e o nível seguem para a Groq. Evite enviar dados pessoais. Consulte a [política de retenção da Groq](https://console.groq.com/docs/your-data) antes de usar conteúdo privado.
+O Grimório não possui contas nem armazenamento de fichas no servidor. Fichas, fotos e temas ficam no armazenamento local. Quem compartilha o mesmo perfil de navegador ou aparelho pode acessar os dados locais. No Android, a política de backup do próprio aparelho também pode se aplicar. Ao pedir uma geração web, a ideia, o sistema e o nível seguem para a Groq ou, se ela falhar, para a Cloudflare Workers AI. Evite enviar dados pessoais. Consulte a [política de retenção da Groq](https://console.groq.com/docs/your-data) antes de usar conteúdo privado.
 
 Em **Personagens**, exporte um backup JSON antes de trocar de dispositivo ou limpar os dados. O arquivo inclui a ficha aberta, fichas salvas e suas fotos. Guarde-o em local privado ou criptografado. A restauração é local e acrescenta cópias com novos IDs; temas e histórico de dados ficam fora desse backup. Para apagar os dados locais, limpe todos os dados do site ou aplicativo e remova as cópias exportadas que não deseja manter.
 
@@ -135,7 +135,7 @@ Em **Personagens**, exporte um backup JSON antes de trocar de dispositivo ou lim
 
 - Use o `package-lock.json` com `npm ci` como referência do CI. O workflow **Security checks** verifica histórico de segredos, dependências, lint, tipos, testes, builds, bundles e o comportamento dos cabeçalhos no build web. CodeQL publica a análise estática no GitHub. Configure as verificações obrigatórias e valide o primeiro resultado antes de promover uma versão.
 - Proteja o Preview na Vercel e separe as credenciais e a instância do Redis/Upstash da produção. Preview mantém a IA desligada por padrão. Só use `AI_ALLOW_PREVIEW=true` com credenciais isoladas. A produção confia no IP fornecido pela Vercel e requer suas variáveis de sistema.
-- A cota contabiliza solicitações mesmo em falhas do provedor. Cada geração usa no máximo duas chamadas à Groq, incluindo retentativa e correção, com até 25 segundos de prazo para o provedor. Restrinja acesso aos logs técnicos, defina sua retenção e monitore 401, 403, 429, 5xx, timeout e abertura do circuit breaker.
+- A cota contabiliza solicitações mesmo em falhas do provedor. Cada geração usa no máximo duas chamadas aos provedores, Groq e reserva na Cloudflare, incluindo retentativa e correção, com até 25 segundos de prazo total. Restrinja acesso aos logs técnicos, defina sua retenção e monitore 401, 403, 429, 5xx, timeout e abertura do circuit breaker.
 - Antes de publicar, confira HTTPS e os cabeçalhos no Preview protegido, teste no navegador e em um dispositivo Android e faça um ensaio de restauração com uma ficha fictícia. Guarde apenas o resultado e os IDs necessários para diagnóstico. Registre separadamente os testes que dependem do ambiente.
 
 ### Resposta a incidentes

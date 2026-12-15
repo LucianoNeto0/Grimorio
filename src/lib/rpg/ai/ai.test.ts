@@ -5,9 +5,8 @@ import { parseCharacterOutput, GeneratedCharacterSchema } from "./output";
 import { computeBackoffMs } from "./retry";
 import { CircuitBreaker } from "./circuitBreaker";
 import { generateWithGroq } from "./orchestrator";
-import { createNvidiaProvider } from "./providers/nvidia";
+import { createCloudflareProvider } from "./providers/cloudflare";
 import { createGroqProvider } from "./providers/groq";
-import { createOpenRouterProvider } from "./providers/openrouter";
 import { sheetFromAi } from "../fromAi";
 import { logAiEvent } from "./telemetry";
 
@@ -115,8 +114,8 @@ describe("AI resilience utilities", () => {
     }
   });
 
-  it("normalizes NVIDIA skill rows with provider-specific labels and bonuses", () => {
-    const nvidiaCharacter = {
+  it("normalizes skill rows with varied labels and bonuses from compatible providers", () => {
+    const variedCharacter = {
       ...validCharacter,
       mana: "N/A",
       pericias: [
@@ -126,7 +125,7 @@ describe("AI resilience utilities", () => {
         "Intimidação +2",
       ],
     };
-    const result = parseCharacterOutput(JSON.stringify(nvidiaCharacter));
+    const result = parseCharacterOutput(JSON.stringify(variedCharacter));
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.character.mana).toBe(0);
@@ -139,8 +138,8 @@ describe("AI resilience utilities", () => {
     }
   });
 
-  it("normalizes NVIDIA ability and item fields without dropping their details", () => {
-    const nvidiaCharacter = {
+  it("normalizes ability and item fields without dropping their details", () => {
+    const variedCharacter = {
       ...validCharacter,
       atributos: { forca: 12 },
       pericias: { navegacao: 4 },
@@ -157,7 +156,7 @@ describe("AI resilience utilities", () => {
         },
       ],
     };
-    const result = parseCharacterOutput(JSON.stringify(nvidiaCharacter));
+    const result = parseCharacterOutput(JSON.stringify(variedCharacter));
     expect(result.ok).toBe(true);
     if (result.ok) {
       expect(result.character.habilidades[0]).toMatchObject({ origem: "Juramento" });
@@ -167,44 +166,80 @@ describe("AI resilience utilities", () => {
     }
   });
 
-  it("keeps provider endpoints on their official HTTPS hosts", () => {
-    expect(() =>
-      createNvidiaProvider("key", "model", "http://integrate.api.nvidia.com/v1"),
-    ).toThrow();
-    expect(() =>
-      createNvidiaProvider("key", "model", "https://integrate.api.nvidia.com.evil.test/v1"),
-    ).toThrow();
-    expect(() =>
-      createOpenRouterProvider("key", "model", "https://openrouter.ai.evil.test/api/v1"),
-    ).toThrow();
+  it("rejects a malformed Cloudflare account id", () => {
+    expect(() => createCloudflareProvider("key", "../evil")).toThrow();
+    expect(() => createCloudflareProvider("key", "account/id")).toThrow();
   });
 
-  it("disables hidden NVIDIA reasoning so the final JSON remains available", async () => {
+  it("calls Cloudflare Workers AI with JSON schema and low reasoning effort", async () => {
+    let sentUrl = "";
     let sentBody = "";
+    let sentAuth = "";
     vi.stubGlobal(
       "fetch",
-      vi.fn((_input: RequestInfo | URL, init?: RequestInit) => {
+      vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        sentUrl = String(input);
         sentBody = String(init?.body);
+        sentAuth = String((init?.headers as Record<string, string>)?.["Authorization"]);
         return Promise.resolve(
           new Response(
-            JSON.stringify({ choices: [{ message: { content: JSON.stringify(validCharacter) } }] }),
+            JSON.stringify({
+              choices: [
+                { message: { content: JSON.stringify(validCharacter) }, finish_reason: "stop" },
+              ],
+            }),
             { status: 200 },
           ),
         );
       }),
     );
-    const provider = createNvidiaProvider("test-key-not-a-secret", "test-model");
-    await provider.generate({
+    const provider = createCloudflareProvider("test-token-not-a-secret", "account123");
+    const response = await provider.generate({
       prompt: "Crie uma ficha.",
-      requestId: "nvidia-contract",
+      requestId: "cloudflare-contract",
       signal: new AbortController().signal,
     });
+    expect(sentUrl).toBe(
+      "https://api.cloudflare.com/client/v4/accounts/account123/ai/v1/chat/completions",
+    );
+    expect(sentAuth).toBe("Bearer test-token-not-a-secret");
     const body = JSON.parse(sentBody) as {
-      chat_template_kwargs?: { enable_thinking?: boolean };
+      model?: string;
+      reasoning_effort?: string;
+      response_format?: { type?: string; json_schema?: { strict?: boolean } };
       messages?: Array<{ content?: string }>;
     };
-    expect(body.chat_template_kwargs?.enable_thinking).toBe(false);
+    expect(body.model).toBe("@cf/openai/gpt-oss-120b");
+    expect(body.reasoning_effort).toBe("low");
+    expect(body.response_format?.type).toBe("json_schema");
+    expect(body.response_format?.json_schema?.strict).toBe(true);
     expect(body.messages?.[0]?.content).toContain("habilidades distintas");
+    expect(response.provider).toBe("cloudflare");
+    expect(JSON.parse(response.text).nome).toBe("Ayla");
+  });
+
+  it("turns Cloudflare quota and auth errors into handled provider failures", async () => {
+    for (const status of [429, 401]) {
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(() => Promise.resolve(new Response("", { status }))),
+      );
+      const provider = createCloudflareProvider("test-token-not-a-secret", "account123");
+      await expect(
+        provider.generate({
+          prompt: "Crie uma ficha.",
+          requestId: `cloudflare-${status}`,
+          signal: new AbortController().signal,
+        }),
+      ).rejects.toMatchObject({
+        details: {
+          provider: "cloudflare",
+          status,
+          category: status === 429 ? "rate_limit" : "provider_auth",
+          retryable: status === 429,
+        },
+      });
+    }
   });
 
   it("uses Groq strict structured output for GPT-OSS character generation", async () => {
@@ -258,11 +293,8 @@ describe("AI resilience utilities", () => {
   it("returns a configuration error instead of silently creating an offline template", async () => {
     const input = { idea: "Uma arqueira errante", system: "Sistema próprio", level: 4 };
     vi.stubEnv("GROQ_API_KEY", "");
-    vi.stubEnv("GEMINI_API_KEY", "unused-test-key");
-    vi.stubEnv("NVIDIA_API_KEY", "");
-    vi.stubEnv("NGC_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "unused-test-key");
-    vi.stubEnv("AI_PROVIDER_ORDER", "groq,gemini,nvidia,openrouter,template");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "");
     const fetch = vi.fn();
     vi.stubGlobal("fetch", fetch);
     const result = await generateWithGroq(input, "test-request-id");
@@ -273,11 +305,12 @@ describe("AI resilience utilities", () => {
     }
   });
 
-  it("uses NVIDIA after Groq is rate limited within the two-call budget", async () => {
+  it("uses Cloudflare after Groq is rate limited within the two-call budget", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-groq");
     vi.stubEnv("GROQ_MODEL", "primary");
-    vi.stubEnv("NVIDIA_API_KEY", "test-nvidia");
-    vi.stubEnv("NVIDIA_MODELS", "backup");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "test-cloudflare");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "account123");
+    vi.stubEnv("CLOUDFLARE_MODEL", "backup");
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(new Response("", { status: 429 }))
@@ -292,7 +325,7 @@ describe("AI resilience utilities", () => {
     expect(result.ok).toBe(true);
     expect(fetch.mock.calls.map(([url]) => new URL(url).hostname)).toEqual([
       "api.groq.com",
-      "integrate.api.nvidia.com",
+      "api.cloudflare.com",
     ]);
     expect(JSON.parse(fetch.mock.calls[1]?.[1]?.body ?? "{}").model).toBe("backup");
   });
@@ -300,10 +333,8 @@ describe("AI resilience utilities", () => {
   it("retries a transient Groq failure once and validates its JSON response", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-key-not-a-secret");
     vi.stubEnv("GROQ_MODEL", "test-model");
-    vi.stubEnv("GEMINI_API_KEY", "");
-    vi.stubEnv("NVIDIA_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "");
-    vi.stubEnv("AI_PROVIDER_ORDER", "groq,template");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "");
     vi.stubEnv("AI_MAX_RETRIES", "1");
     vi.stubEnv("AI_BACKOFF_BASE_MS", "1");
     vi.stubEnv("AI_BACKOFF_MAX_MS", "4");
@@ -340,10 +371,8 @@ describe("AI resilience utilities", () => {
   it("returns an error when a provider misses the configured timeout", async () => {
     vi.stubEnv("GROQ_API_KEY", "test-key-not-a-secret");
     vi.stubEnv("GROQ_MODEL", "test-model-timeout");
-    vi.stubEnv("GEMINI_API_KEY", "");
-    vi.stubEnv("NVIDIA_API_KEY", "");
-    vi.stubEnv("OPENROUTER_API_KEY", "");
-    vi.stubEnv("AI_PROVIDER_ORDER", "groq,template");
+    vi.stubEnv("CLOUDFLARE_API_TOKEN", "");
+    vi.stubEnv("CLOUDFLARE_ACCOUNT_ID", "");
     vi.stubEnv("AI_MAX_RETRIES", "0");
     vi.stubEnv("AI_PROVIDER_TIMEOUT_MS", "15");
     vi.stubEnv("AI_REQUEST_DEADLINE_MS", "100");

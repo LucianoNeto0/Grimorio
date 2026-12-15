@@ -42,7 +42,7 @@ const IDEAS = [
 const errorMessages: Record<AiErrorCategory, string> = {
   invalid_input: "Confira a ideia, o sistema e o nível do personagem.",
   rate_limit: "O Grimório atingiu o limite de criações com IA para este período.",
-  provider_rate_limit: "A Groq atingiu o limite de uso. Tente novamente mais tarde.",
+  provider_rate_limit: "A IA atingiu o limite de uso. Tente novamente mais tarde.",
   provider_timeout: "A IA demorou mais que o esperado. Tente novamente.",
   provider_unavailable:
     "A IA está temporariamente indisponível. Você pode tentar novamente ou criar uma ficha manualmente.",
@@ -235,7 +235,7 @@ export function AiDialog({
           </DialogTitle>
           <DialogDescription>
             Conte o que já imaginou. Você recebe um rascunho e sugestões para terminar a ficha. Sua
-            ideia é enviada à Groq quando você pede uma geração.
+            ideia é enviada a um provedor de IA, Groq ou Cloudflare, quando você pede uma geração.
           </DialogDescription>
         </DialogHeader>
 
