@@ -72,7 +72,7 @@ UPSTASH_REDIS_REST_KV_REST_API_URL
 UPSTASH_REDIS_REST_KV_REST_API_TOKEN
 ```
 
-O limite padrão é de 2 gerações por IP a cada 10 minutos, 5 gerações por IP em 24 horas e 15 gerações globais em 24 horas. O teto global pode ser ajustado com `AI_GLOBAL_DAILY_LIMIT`. Em produção, se o Redis não estiver configurado ou estiver indisponível, as chamadas de IA são bloqueadas.
+O limite padrão é de 2 gerações por IP a cada 10 minutos, 10 gerações por IP em 24 horas e 120 gerações globais em 24 horas. O teto global pode ser ajustado com `AI_GLOBAL_DAILY_LIMIT`. Em produção, se o Redis não estiver configurado ou estiver indisponível, as chamadas de IA são bloqueadas.
 
 ## Sala de dados na web
 

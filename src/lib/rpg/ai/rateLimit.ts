@@ -102,7 +102,7 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
 
   let globalDailyLimit: number;
   try {
-    globalDailyLimit = Number(process.env["AI_GLOBAL_DAILY_LIMIT"] || 15);
+    globalDailyLimit = Number(process.env["AI_GLOBAL_DAILY_LIMIT"] || 120);
     if (!Number.isInteger(globalDailyLimit) || globalDailyLimit < 1)
       throw new Error("Invalid limit");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
@@ -122,7 +122,7 @@ export async function reserveAiRequest(): Promise<RateLimitResult> {
       dailyKey,
       globalKey,
       "2",
-      "5",
+      "10",
       String(globalDailyLimit),
       String(10 * 60),
       String(24 * 60 * 60),
